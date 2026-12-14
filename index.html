@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuaderno del profesor</title>
+<meta name="theme-color" content="#1e2633">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuaderno">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📒%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#fff;--ink:#1c2330;--muted:#6b7280;--line:#e2e5ea;
+  --accent:#2f6fde;--accent-soft:#e9f0fd;--ok:#16884a;--ok-soft:#e3f5ea;
+  --warn:#b45309;--warn-soft:#fdf1dc;--bad:#c62828;--bad-soft:#fde8e8;
+  --late:#a16207;--late-soft:#fef6d8;--just:#6d3fd1;--just-soft:#efe8fd;
+  --side:#1e2633;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.4}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:flex;height:100vh}
+#sidebar{width:250px;flex-shrink:0;background:var(--side);color:#dfe4ec;display:flex;flex-direction:column;padding:16px 12px;gap:6px;overflow:auto}
+.brand{font-size:19px;font-weight:700;padding:4px 8px 14px;color:#fff;line-height:1.15}
+.brand small{font-weight:400;color:#9aa6b8;font-size:13px}
+.brand{cursor:pointer;border-radius:10px;display:flex;flex-direction:column;gap:10px}
+.brand:hover{background:#26303f}
+.logo-box{background:#fff;border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:center}
+.logo-box img{max-width:100%;max-height:90px;object-fit:contain}
+.logo-add{font-size:12px;font-weight:500;color:#8fb3f5}
+.print-head{display:none}
+.modal-box.qp-box{max-width:400px}
+.qp{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.qp-top{display:flex;justify-content:space-between;width:100%;font-size:16px}
+.qp-photo .av.xl{width:220px;height:220px;font-size:64px;border-radius:18px}
+.qp-name{font-size:20px;font-weight:700}
+.qp-shot{width:100%;padding:16px;font-size:18px;text-align:center;border-radius:12px}
+.qp-gal{font-size:13px;color:var(--accent);cursor:pointer;text-decoration:underline}
+.qp-nav{display:flex;gap:8px;width:100%}
+.qp-nav .btn{flex:1;padding:11px}
+.btn:disabled{opacity:.4;cursor:default}
+.logo-prev{border:1px dashed var(--line);border-radius:12px;min-height:130px;display:flex;align-items:center;justify-content:center;padding:14px;background:#fafbfc;margin-bottom:10px}
+.logo-prev img{max-width:100%;max-height:150px;object-fit:contain}
+.side-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8995a8;padding:6px 8px}
+.groups{display:flex;flex-direction:column;gap:4px}
+.grp{background:transparent;border:0;text-align:left;padding:9px 10px;border-radius:8px;cursor:pointer;color:#dfe4ec;display:flex;flex-direction:column}
+.grp:hover{background:#2a3444}
+.grp.active{background:#34425a;color:#fff}
+.grp small{color:#9aa6b8;font-size:12px}
+.side-empty{color:#8995a8;padding:4px 8px;margin:0}
+.side-btn{background:#2a3444;border:0;color:#e6eaf0;padding:9px 10px;border-radius:8px;cursor:pointer;text-align:left}
+.side-btn:hover{background:#344156}
+.side-btn.primary{background:var(--accent);color:#fff;text-align:center;margin-top:6px}
+.side-btn.primary:hover{filter:brightness(1.08)}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:16px}
+.backup-info{font-size:12px;color:#9aa6b8;padding:2px 8px}
+.backup-info.warn{color:#fbbf63}
+.save-status{font-size:12px;color:#7d8aa0;padding:0 8px}
+main{flex:1;overflow:auto;padding:22px 28px 60px}
+h1{font-size:23px;margin:0}
+h2{font-size:18px;margin:0 0 14px}
+h3{font-size:15px;margin:22px 0 10px}
+.sub{color:var(--muted);margin-top:3px}
+.pill{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:1px 9px;font-size:12px;font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 18px;flex-wrap:wrap}
+.tab{background:none;border:0;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);font-weight:500}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.sp{flex:1}
+.btn{background:#fff;border:1px solid var(--line);padding:7px 13px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f7f8fa;border-color:#cfd4dc}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--bad);border-color:#f1c4c4}
+.btn.danger:hover{background:var(--bad-soft)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{padding:4px 9px;font-size:13px}
+.x{background:none;border:0;color:#9aa3b0;cursor:pointer;font-size:16px;padding:2px 6px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--bad-soft)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+input[type=text],input[type=number],input[type=date],input[type=email],input[type=tel],input:not([type]),select,textarea{border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd2f7;border-color:var(--accent)}
+.search{max-width:220px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.help{background:#f8fafc;border:1px dashed #d4dbe5;border-radius:10px;padding:10px 14px;color:#4b5563;font-size:13px;margin:8px 0 14px}
+/* Cards alumnos */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px}
+.card:hover{border-color:#b9c7dd;box-shadow:0 2px 8px rgba(30,40,60,.06)}
+.cname{font-weight:600;font-size:13px}
+.cmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}
+.av{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.av.lg{width:84px;height:84px;font-size:26px}
+.av.xl{width:140px;height:140px;font-size:40px;border-radius:14px}
+.av.sm{width:28px;height:28px;font-size:11px}
+.badge{display:inline-block;border-radius:20px;padding:1px 8px;font-size:12px;font-weight:600}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+.gr{font-weight:700;font-size:13px;padding:1px 8px;border-radius:20px;background:#f0f2f5}
+.gr.pass{background:var(--ok-soft);color:var(--ok)}
+.gr.fail{background:var(--bad-soft);color:var(--bad)}
+.empty{text-align:center;padding:50px 20px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px}
+/* Asistencia */
+.att-list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.att-row{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid #eef0f3}
+.att-row:last-child{border-bottom:0}
+.att-name{flex:1;font-weight:500;cursor:pointer}
+.att-btns{display:flex;gap:5px}
+.ab{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;min-width:44px;color:var(--muted)}
+.ab:hover{background:#f6f7f9}
+.ab.P.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.ab.R.on{background:#d79b06;border-color:#d79b06;color:#fff}
+.ab.A.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.ab.J.on{background:var(--just);border-color:var(--just);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:3px 10px;font-size:12px;cursor:pointer}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip .cnt{color:var(--bad);font-weight:700;margin-left:4px}
+.chip.on .cnt{color:#ffd5d5}
+.daystats{display:flex;gap:14px;margin:0 0 12px;flex-wrap:wrap}
+.daystats span b{font-size:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 14px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.date-nav{display:flex;align-items:center;gap:6px}
+.date-nav input{width:auto}
+/* Tablas */
+.tablewrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;max-height:calc(100vh - 230px)}
+table.grid{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+table.grid th,table.grid td{border-bottom:1px solid #edf0f3;border-right:1px solid #f1f3f5;padding:6px 8px;text-align:center;vertical-align:middle}
+table.grid thead th{background:#f8f9fb;position:sticky;top:0;z-index:2;font-weight:600;font-size:12.5px}
+table.grid thead tr:nth-child(2) th{top:33px}
+table.grid th.stick,table.grid td.stick{position:sticky;left:0;background:#fff;z-index:1;text-align:left;min-width:210px}
+table.grid thead th.stick{z-index:3;background:#f8f9fb}
+table.grid th.cat{background:#eef3fc;color:#284f99}
+table.grid th.ra{background:#f2edfc;color:#5330a6}
+table.grid th.it{min-width:78px;max-width:130px;font-weight:500}
+table.grid th.it small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+table.grid td.avg,table.grid th.avg{background:#f6f8fc;font-weight:600}
+table.grid td.final,table.grid th.final{background:#eef3fc;font-weight:700;min-width:80px}
+table.grid tbody tr:hover td{background:#fafbfd}
+table.grid tbody tr:hover td.stick{background:#fafbfd}
+.sname{display:flex;align-items:center;gap:8px;cursor:pointer}
+.sname:hover span{text-decoration:underline}
+input.g{width:58px;text-align:center;padding:5px 4px;border-radius:6px}
+input.g.pass{color:var(--ok);font-weight:600}
+input.g.fail{color:var(--bad);font-weight:600}
+input.g.err{border-color:var(--bad);background:var(--bad-soft)}
+.v.pass{color:var(--ok)}
+.v.fail{color:var(--bad)}
+.cap{color:var(--bad);cursor:help}
+table.simple{border-collapse:collapse;width:100%}
+table.simple th,table.simple td{padding:7px 8px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:middle}
+table.simple th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+table.simple td.num,table.simple th.num{text-align:center}
+.w-xs{width:70px}.w-s{width:110px}.w-m{width:160px}
+.sum{font-weight:600;margin-left:8px}
+.sum.ok{color:var(--ok)} .sum.bad{color:var(--warn)}
+/* Modo */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode{border:2px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;background:#fff;display:block}
+.mode:hover{border-color:#b9c7dd}
+.mode.on{border-color:var(--accent);background:var(--accent-soft)}
+.mode input{margin-right:6px}
+.mode b{font-size:15px}
+.mode span{display:block;color:#4b5563;font-size:13px;margin-top:6px}
+/* RA */
+.rablock{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fcfcfe}
+.rahead{display:grid;grid-template-columns:90px 1fr 100px auto;gap:8px;align-items:center}
+.crit-chips{display:flex;flex-wrap:wrap;gap:4px}
+.crit-chips label{border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer;background:#fff;user-select:none}
+.crit-chips label.on{background:#f0eafd;border-color:#b9a2ee;color:#4b2a99;font-weight:600}
+.crit-chips input{display:none}
+.crit-ra{font-size:11px;color:var(--muted);margin-right:2px;align-self:center}
+/* Formularios */
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;flex:1}
+.form2 label,.lbl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#4b5563;font-weight:500}
+.form2 .full{grid-column:1/-1}
+.ficha{display:flex;gap:20px}
+.ficha-photo{display:flex;flex-direction:column;align-items:center;gap:8px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:6px}
+.kv div{background:#f6f7f9;border-radius:9px;padding:8px 10px}
+.kv b{display:block;font-size:17px}
+.kv span{font-size:12px;color:var(--muted)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer}
+.check input{margin-top:3px}
+.setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(20,26,36,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
+.modal.hidden{display:none}
+.modal-box{background:#fff;border-radius:14px;padding:22px 24px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.modal-box.wide{max-width:820px}
+.mfoot{display:flex;gap:8px;margin-top:20px;align-items:center}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e2633;color:#fff;padding:10px 18px;border-radius:9px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}
+#toast.show{opacity:1}
+.welcome{max-width:680px;margin:40px auto;text-align:center}
+.welcome h1{font-size:28px;margin-bottom:8px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:26px 0;text-align:left}
+.steps div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.steps b{display:block;margin-bottom:4px}
+.note{font-size:12.5px;color:var(--muted);margin-top:22px}
+@media (max-width:820px){
+  #app{flex-direction:column;height:auto;min-height:100vh}
+  #sidebar{width:auto}
+  .side-foot{margin-top:8px}
+  main{padding:16px}
+  .modes,.form2,.steps{grid-template-columns:1fr}
+  .ficha{flex-direction:column;align-items:center}
+  .rahead{grid-template-columns:70px 1fr 80px auto}
+  .att-row{flex-wrap:wrap}
+  .att-btns{width:100%;justify-content:space-between}
+  .ab{flex:1}
+}
+@media print{
+  #sidebar,.tabs,.toolbar,.noprint{display:none!important}
+  .print-head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:14px}
+  .print-head img{max-height:60px;max-width:180px;object-fit:contain}
+  main{padding:0;overflow:visible}
+  #app{display:block;height:auto}
+  .tablewrap{max-height:none;overflow:visible;border:0}
+  table.grid th,table.grid td{position:static!important}
+  input.g{border:0;width:40px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar"></aside>
+  <main id="main"></main>
+</div>
+<div id="modal" class="modal hidden"><div id="modalBox" class="modal-box"></div></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(this)">
+
+<script>
+/* =========================================================
+   Cuaderno del profesor — todo se guarda en este navegador
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayStr = () => dstr(new Date());
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const fmt = (n, d = 2) => (n == null || isNaN(n)) ? '—' : (Math.round(n * 100) / 100).toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: 2});
+const fmtN = n => String(Math.round(n * 100) / 100).replace('.', ',');
+const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', {weekday: 'short', day: '2-digit', month: '2-digit'});
+const fmtDateLong = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+
+let db = {version: 1, groups: [], lastBackup: null};
+let ui = {gid: null, tab: 'alumnos', attDate: todayStr(), attView: 'dia', period: ''};
+let useLS = false;
+
+/* ---------- Almacenamiento (IndexedDB con respaldo en localStorage) ---------- */
+const IDB_NAME = 'cuadernoProfesor', STORE = 'kv';
+let idbConn = null;
+function idbOpen() {
+  if (idbConn) return Promise.resolve(idbConn);
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => { idbConn = r.result; res(idbConn); };
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbGet(k) {
+  const d = await idbOpen();
+  return new Promise((res, rej) => { const t = d.transaction(STORE).objectStore(STORE).get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); });
+}
+async function idbSet(k, v) {
+  const d = await idbOpen();
+  return new Promise((res, rej) => { const tx = d.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+}
+let saveTimer = null, pending = false;
+function save() {
+  pending = true; setStatus('Guardando…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 250);
+}
+async function flush() {
+  try {
+    if (useLS) localStorage.setItem('cuadernoDB', JSON.stringify(db));
+    else await idbSet('db', db);
+    pending = false;
+    setStatus('Guardado ✓ ' + new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}));
+  } catch (e) {
+    setStatus('⚠ Error al guardar');
+    alert('No se han podido guardar los datos: ' + e.message + '\nHaz una copia de seguridad cuanto antes.');
+  }
+}
+function saveUI() { try { localStorage.setItem('cuadernoUI', JSON.stringify({gid: ui.gid, tab: ui.tab, attView: ui.attView})); } catch (e) {} }
+function setStatus(t) { const el = $('#saveStatus'); if (el) el.textContent = t; }
+window.addEventListener('beforeunload', e => { if (pending) { flush(); e.preventDefault(); e.returnValue = ''; } });
+
+async function load() {
+  try {
+    const d = await idbGet('db');
+    if (d) db = d;
+  } catch (e) {
+    useLS = true;
+    try { const s = localStorage.getItem('cuadernoDB'); if (s) db = JSON.parse(s); } catch (e2) {}
+  }
+  migrate();
+  try { Object.assign(ui, JSON.parse(localStorage.getItem('cuadernoUI') || '{}')); } catch (e) {}
+  ui.attDate = todayStr();
+  if (!G()) ui.gid = db.groups[0]?.id || null;
+  try { navigator.storage?.persist?.(); } catch (e) {}
+  renderAll();
+  setStatus(useLS ? 'Guardado local (modo básico)' : 'Datos cargados');
+}
+
+/* ---------- Modelo ---------- */
+function defaultSettings() {
+  return {
+    totalHours: 0, hoursPerSession: 1, absenceLimit: 15, latesPerAbsence: 0,
+    emptyAsZero: false, passGrade: 5, tpMinGrade: 0, raRequireAll: true,
+    periods: [{id: 'p1', name: '1ª Evaluación'}, {id: 'p2', name: '2ª Evaluación'}, {id: 'p3', name: '3ª Evaluación'}]
+  };
+}
+function newGroup(o) {
+  return {
+    id: uid(), name: o.name, module: o.module || '', course: o.course || '', year: o.year || '',
+    mode: o.mode || 'tp', settings: defaultSettings(),
+    students: [], attendance: {}, sessionHours: {},
+    tp: {cats: [{id: uid(), name: 'Teoría', weight: 40}, {id: uid(), name: 'Prácticas', weight: 60}], items: []},
+    ra: {ras: [], items: []},
+    grades: {}
+  };
+}
+function migrate() {
+  db.groups = db.groups || [];
+  for (const g of db.groups) {
+    g.settings = Object.assign(defaultSettings(), g.settings || {});
+    g.students = g.students || []; g.attendance = g.attendance || {}; g.sessionHours = g.sessionHours || {};
+    g.tp = g.tp || {cats: [], items: []}; g.ra = g.ra || {ras: [], items: []}; g.grades = g.grades || {};
+    g.mode = g.mode || 'tp';
+  }
+}
+const G = () => db.groups.find(g => g.id === ui.gid);
+const sortedStudents = g => [...g.students].sort((a, b) => ((a.surname || '') + ' ' + (a.name || '')).localeCompare((b.surname || '') + ' ' + (b.name || ''), 'es'));
+const fullName = s => (s.surname ? s.surname + ', ' : '') + (s.name || '');
+const periodName = (g, id) => g.settings.periods.find(p => p.id === id)?.name || '';
+
+/* ---------- Cálculos ---------- */
+function itemGrade(g, itemId, sid) {
+  const v = g.grades[itemId]?.[sid];
+  if (v === '' || v == null) return g.settings.emptyAsZero ? 0 : null;
+  return +v;
+}
+// Media ponderada ignorando valores vacíos. Si todos los pesos son 0, media simple.
+function wavg(pairs) {
+  const vals = pairs.filter(p => p.v != null && !isNaN(p.v));
+  if (!vals.length) return null;
+  const w = p => (num(p.w) > 0 ? num(p.w) : 0);
+  const sw = vals.reduce((a, p) => a + w(p), 0);
+  if (sw <= 0) return vals.reduce((a, p) => a + p.v, 0) / vals.length;
+  return vals.reduce((a, p) => a + p.v * w(p), 0) / sw;
+}
+const itemW = it => (it.weight === '' || it.weight == null) ? 1 : it.weight;
+
+function finalGrade(g, sid, period) {
+  const pass = num(g.settings.passGrade) || 5;
+  const inP = it => !period || it.period === period;
+  if (g.mode === 'ra') {
+    const items = g.ra.items.filter(inP);
+    const crit = {}, parts = {};
+    let failed = false;
+    for (const ra of g.ra.ras) {
+      const cp = ra.criteria.map(c => {
+        const v = wavg(items.filter(it => (it.crits || []).includes(c.id)).map(it => ({v: itemGrade(g, it.id, sid), w: itemW(it)})));
+        crit[c.id] = v;
+        return {v, w: c.weight};
+      });
+      const rv = wavg(cp);
+      parts[ra.id] = rv;
+      if (rv != null && rv < pass) failed = true;
+    }
+    let final = wavg(g.ra.ras.map(ra => ({v: parts[ra.id], w: ra.weight})));
+    let capped = false;
+    if (final != null && g.settings.raRequireAll && failed && final >= pass) { final = pass - 1; capped = 'No ha superado todos los resultados de aprendizaje: la nota se limita a ' + (pass - 1); }
+    return {final, parts, crit, capped};
+  } else {
+    const items = g.tp.items.filter(inP);
+    const parts = {};
+    const min = num(g.settings.tpMinGrade);
+    let failedMin = false;
+    for (const c of g.tp.cats) {
+      const v = wavg(items.filter(it => it.catId === c.id).map(it => ({v: itemGrade(g, it.id, sid), w: itemW(it)})));
+      parts[c.id] = v;
+      if (v != null && min > 0 && v < min && num(c.weight) > 0) failedMin = true;
+    }
+    let final = wavg(g.tp.cats.map(c => ({v: parts[c.id], w: c.weight})));
+    let capped = false;
+    if (final != null && failedMin && final >= pass) { final = pass - 1; capped = 'No llega a la nota mínima (' + fmtN(min) + ') en algún apartado: la nota se limita a ' + (pass - 1); }
+    return {final, parts, crit: {}, capped};
+  }
+}
+function gcls(g, v) { if (v == null) return ''; return v >= (num(g.settings.passGrade) || 5) ? 'pass' : 'fail'; }
+
+function sessionH(g, d) { const h = g.sessionHours[d]; return (h === '' || h == null) ? (num(g.settings.hoursPerSession) || 1) : num(h); }
+function attStats(g, sid) {
+  let P = 0, R = 0, A = 0, J = 0, hA = 0, hJ = 0, total = 0;
+  for (const d in g.attendance) {
+    const h = sessionH(g, d); total += h;
+    const c = g.attendance[d][sid];
+    if (c === 'P') P++;
+    else if (c === 'R') R++;
+    else if (c === 'A') { A++; hA += h; }
+    else if (c === 'J') { J++; hJ += h; }
+  }
+  const lpa = num(g.settings.latesPerAbsence);
+  const extra = lpa > 0 ? Math.floor(R / lpa) * (num(g.settings.hoursPerSession) || 1) : 0;
+  const denom = num(g.settings.totalHours) > 0 ? num(g.settings.totalHours) : total;
+  const pct = denom ? (hA + extra) / denom * 100 : 0;
+  const lim = num(g.settings.absenceLimit);
+  const level = lim > 0 ? (pct >= lim ? 'bad' : pct >= lim * 0.75 ? 'warn' : 'ok') : 'ok';
+  return {P, R, A, J, hA, hJ, extra, pct, level, total, denom};
+}
+function absBadge(g, a) {
+  const t = a.level === 'bad' ? 'Supera el límite de faltas' : a.level === 'warn' ? 'Cerca del límite de faltas' : 'Faltas sin justificar';
+  return `<span class="badge ${a.level}" title="${t}">${fmt(a.pct, 0)} % faltas</span>`;
+}
+
+/* ---------- Utilidades de interfaz ---------- */
+function avatar(s, size = '') {
+  if (s.photo) return `<img class="av ${size}" src="${s.photo}" alt="">`;
+  const ini = ((s.name || '')[0] || '') + ((s.surname || '')[0] || '');
+  const hue = [...(s.id || 'x')].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  return `<div class="av ${size}" style="background:hsl(${hue} 55% 88%);color:hsl(${hue} 45% 32%)">${esc(ini.toUpperCase() || '?')}</div>`;
+}
+function openModal(html, cls = '') { const b = $('#modalBox'); b.className = 'modal-box ' + cls; b.innerHTML = html; $('#modal').classList.remove('hidden'); const f = b.querySelector('input:not([type=file]):not([type=radio]):not([type=checkbox]),textarea'); if (f) setTimeout(() => f.focus(), 30); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; }
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+function download(name, content, type) {
+  const b = new Blob([content], {type});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+}
+function csv(rows) {
+  const cell = v => { const s = typeof v === 'number' ? fmtN(v) : String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+}
+const safeName = s => String(s || 'grupo').replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'grupo';
+
+/* ---------- Render general ---------- */
+const TABS = [['alumnos', '👥 Alumnos'], ['asistencia', '✅ Asistencia'], ['notas', '📝 Notas'], ['evaluacion', '⚖️ Criterios de evaluación'], ['ajustes', '⚙️ Ajustes del grupo']];
+function renderAll() { renderSidebar(); renderMain(); }
+function renderSidebar() {
+  const days = db.lastBackup ? Math.floor((Date.now() - db.lastBackup) / 864e5) : null;
+  const sc = db.school || {};
+  $('#sidebar').innerHTML = `
+    <div class="brand" onclick="openSchool()" title="Cambiar logotipo y nombre del centro">
+      ${sc.logo ? `<div class="logo-box"><img src="${sc.logo}" alt="Logotipo"></div>` : ''}
+      <div>${sc.name ? esc(sc.name) : '📒 Cuaderno'}<br><small>${sc.name ? 'Cuaderno del profesor' : 'del profesor'}</small></div>
+      ${sc.logo ? '' : `<div class="logo-add">+ Añadir logotipo del centro</div>`}
+    </div>
+    <div class="side-title">Mis grupos</div>
+    <nav class="groups">${db.groups.map(g => `
+      <button class="grp ${g.id === ui.gid ? 'active' : ''}" onclick="selGroup('${g.id}')">
+        <b>${esc(g.name)}</b><small>${esc(g.module ? g.module + ' · ' : '')}${g.students.length} alumnos</small>
+      </button>`).join('') || '<p class="side-empty">Aún no hay grupos</p>'}
+    </nav>
+    <button class="side-btn primary" onclick="openNewGroup()">+ Nuevo grupo</button>
+    <div class="side-foot">
+      <button class="side-btn" onclick="exportBackup()">⬇ Hacer copia de seguridad</button>
+      <button class="side-btn" onclick="$('#importFile').click()">⬆ Restaurar / importar copia</button>
+      <div class="backup-info ${days == null || days > 7 ? 'warn' : ''}">${days == null ? '⚠ Aún no has hecho ninguna copia' : 'Última copia: ' + (days === 0 ? 'hoy' : days === 1 ? 'ayer' : 'hace ' + days + ' días')}</div>
+      <div id="saveStatus" class="save-status"></div>
+    </div>`;
+}
+function renderMain() {
+  const m = $('#main'); const st = m.scrollTop; const g = G();
+  if (!g) { m.innerHTML = welcomeHTML(); return; }
+  const sc = db.school || {};
+  m.innerHTML = `
+    <div class="print-head">${sc.logo ? `<img src="${sc.logo}" alt="">` : ''}<div><b>${esc(sc.name || '')}</b><br>${esc(g.name)}${g.module ? ' · ' + esc(g.module) : ''}${g.year ? ' · ' + esc(g.year) : ''}<br><small>${new Date().toLocaleDateString('es-ES')}</small></div></div>
+    <header class="noprint">
+      <h1>${esc(g.name)}</h1>
+      <div class="sub">${[g.module, g.course, g.year].filter(Boolean).map(esc).join(' · ')}${(g.module || g.course || g.year) ? ' · ' : ''}<span class="pill">${g.mode === 'ra' ? 'Evaluación por resultados de aprendizaje' : 'Evaluación por teoría y prácticas'}</span></div>
+    </header>
+    <div class="tabs">${TABS.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
+    <section id="view"></section>`;
+  const views = {alumnos: viewStudents, asistencia: viewAttendance, notas: viewGrades, evaluacion: viewEval, ajustes: viewSettings};
+  (views[ui.tab] || viewStudents)(g, $('#view'));
+  m.scrollTop = st;
+}
+function rerender() { renderMain(); }
+function selGroup(id) { ui.gid = id; ui.period = ''; saveUI(); renderAll(); $('#main').scrollTop = 0; }
+function setTab(t) { ui.tab = t; saveUI(); renderMain(); $('#main').scrollTop = 0; }
+
+function welcomeHTML() {
+  return `<div class="welcome">
+    <h1>📒 Tu cuaderno del profesor</h1>
+    <p class="muted">Alumnos con foto, pasar lista, notas y cálculo automático de la nota final.</p>
+    <div class="steps">
+      <div><b>1. Crea un grupo</b>Ponle nombre, módulo y elige cómo evalúas: por teoría y prácticas o por resultados de aprendizaje.</div>
+      <div><b>2. Añade alumnos</b>Uno a uno con su foto, o pegando la lista entera de golpe.</div>
+      <div><b>3. Pasa lista y pon notas</b>La nota final se calcula sola según los porcentajes que definas.</div>
+    </div>
+    <button class="btn primary" onclick="openNewGroup()">+ Crear mi primer grupo</button>
+    <button class="btn" onclick="$('#importFile').click()">⬆ Restaurar una copia de seguridad</button>
+    <p class="note">🔒 Los datos se guardan solo en este navegador de este ordenador, no se envían a ningún sitio.<br>
+    Haz copias de seguridad de vez en cuando (botón del menú lateral): si borras los datos del navegador o cambias de ordenador, la copia es la forma de recuperarlos.</p>
+  </div>`;
+}
+
+/* ---------- Centro: nombre y logotipo ---------- */
+let tmpLogo = null;
+function logoPrev() { return tmpLogo ? `<img src="${tmpLogo}" alt="Logotipo">` : `<span class="muted">Sin logotipo</span>`; }
+function openSchool() {
+  const sc = db.school || {}; tmpLogo = sc.logo || null;
+  openModal(`<h2>Datos del centro</h2>
+    <label class="lbl">Nombre del centro<input id="sc_name" value="${esc(sc.name || '')}" placeholder="Ej.: IES …"></label>
+    <h3>Logotipo</h3>
+    <div class="logo-prev" id="lgPrev">${logoPrev()}</div>
+    <div class="toolbar">
+      <label class="btn">🖼 Elegir imagen…<input type="file" accept="image/*" hidden onchange="pickLogo(this)"></label>
+      <button class="btn ghost" onclick="tmpLogo=null;$('#lgPrev').innerHTML=logoPrev()">Quitar logotipo</button>
+    </div>
+    <p class="muted small">Sirve PNG, JPG o SVG. Mejor si es PNG con fondo transparente. Aparece en el menú lateral y en la cabecera de lo que imprimas.</p>
+    <div class="mfoot"><span class="sp"></span><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveSchool()">Guardar</button></div>`);
+}
+function pickLogo(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // Reducimos a 500 px como máximo y lo guardamos en PNG para conservar la transparencia
+      const w0 = img.naturalWidth || 500, h0 = img.naturalHeight || 500;
+      const sc = Math.min(1, 500 / Math.max(w0, h0));
+      const c = document.createElement('canvas'); c.width = Math.round(w0 * sc); c.height = Math.round(h0 * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      tmpLogo = c.toDataURL('image/png');
+      $('#lgPrev').innerHTML = logoPrev();
+    };
+    img.onerror = () => toast('No se ha podido leer la imagen');
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+function saveSchool() {
+  db.school = {name: $('#sc_name').value.trim(), logo: tmpLogo};
+  save(); closeModal(); renderAll(); toast('Datos del centro guardados');
+}
+
+/* ---------- Grupos ---------- */
+function modeCards(name, sel) {
+  return `<div class="modes">
+    <label class="mode ${sel === 'tp' ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('.mode').forEach(x=>x.classList.remove('on'));this.classList.add('on')">
+      <input type="radio" name="${name}" value="tp" ${sel === 'tp' ? 'checked' : ''}><b>Teoría y prácticas</b>
+      <span>Repartes la nota en apartados con porcentaje (por ejemplo, Teoría 40 % y Prácticas 60 %) y metes cada examen o práctica en su apartado.</span>
+    </label>
+    <label class="mode ${sel === 'ra' ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('.mode').forEach(x=>x.classList.remove('on'));this.classList.add('on')">
+      <input type="radio" name="${name}" value="ra" ${sel === 'ra' ? 'checked' : ''}><b>Resultados de aprendizaje</b>
+      <span>Defines los RA con su peso y sus criterios de evaluación. Cada actividad evalúa unos criterios y la nota se calcula criterio → RA → nota final.</span>
+    </label>
+  </div>`;
+}
+function openNewGroup() {
+  openModal(`<h2>Nuevo grupo</h2>
+    <div class="form2">
+      <label class="full">Nombre del grupo *<input id="ng_name" placeholder="Ej.: 1º SMR A"></label>
+      <label class="full">Módulo<input id="ng_module" placeholder="Ej.: Redes locales"></label>
+      <label>Curso / ciclo<input id="ng_course" placeholder="Ej.: 1º CFGM SMR"></label>
+      <label>Año académico<input id="ng_year" placeholder="Ej.: 2026-2027"></label>
+    </div>
+    <h3>¿Cómo vas a evaluar este grupo?</h3>
+    ${modeCards('ng_mode', 'tp')}
+    ${db.groups.length ? `<label class="lbl" style="margin-top:14px">Copiar criterios de evaluación y ajustes de otro grupo (opcional)
+      <select id="ng_copy"><option value="">— No copiar —</option>${db.groups.map(g => `<option value="${g.id}">${esc(g.name)}${g.module ? ' · ' + esc(g.module) : ''}</option>`).join('')}</select></label>` : ''}
+    <div class="mfoot"><span class="sp"></span><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="createGroup()">Crear grupo</button></div>`);
+}
+function cloneStructure(src, dst) {
+  const c = JSON.parse(JSON.stringify(src));
+  dst.mode = c.mode; dst.settings = c.settings; dst.tp = c.tp; dst.ra = c.ra;
+}
+function createGroup() {
+  const name = $('#ng_name').value.trim();
+  if (!name) { toast('Ponle un nombre al grupo'); $('#ng_name').focus(); return; }
+  const g = newGroup({name, module: $('#ng_module').value.trim(), course: $('#ng_course').value.trim(), year: $('#ng_year').value.trim(),
+    mode: document.querySelector('input[name=ng_mode]:checked')?.value || 'tp'});
+  const cp = $('#ng_copy')?.value;
+  if (cp) { const src = db.groups.find(x => x.id === cp); if (src) cloneStructure(src, g); }
+  db.groups.push(g); ui.gid = g.id; ui.tab = 'alumnos';
+  save(); saveUI(); closeModal(); renderAll();
+  toast('Grupo creado');
+}
+
+/* ---------- Alumnos ---------- */
+function viewStudents(g, v) {
+  const list = sortedStudents(g);
+  v.innerHTML = `
+    <div class="toolbar">
+      <button class="btn primary" onclick="editStudent()">+ Añadir alumno</button>
+      <button class="btn" onclick="openImportList()">📋 Pegar lista de alumnos</button>
+      ${list.length ? `<button class="btn" onclick="startQuickPhotos()">📸 Hacer fotos rápido${list.some(s => !s.photo) ? ` <span class="badge warn">${list.filter(s => !s.photo).length} sin foto</span>` : ''}</button>` : ''}
+      ${list.length ? `<input class="search" placeholder="Buscar alumno…" oninput="filterCards(this.value)">` : ''}
+      <span class="sp"></span><span class="muted">${list.length} alumnos</span>
+    </div>
+    ${list.length ? `<div class="cards">${list.map(s => {
+      const a = attStats(g, s.id); const f = finalGrade(g, s.id, '');
+      return `<div class="card" data-n="${esc(fullName(s).toLowerCase())}" onclick="editStudent('${s.id}')">
+        ${avatar(s, 'lg')}<div class="cname">${esc(fullName(s))}</div>
+        <div class="cmeta">${absBadge(g, a)}<span class="gr ${gcls(g, f.final)}" title="Nota final actual">${fmt(f.final)}</span></div>
+      </div>`;
+    }).join('')}</div>` : `<div class="empty">Todavía no hay alumnos en este grupo.<br><br>
+      <button class="btn primary" onclick="editStudent()">+ Añadir alumno</button> <button class="btn" onclick="openImportList()">📋 Pegar lista de alumnos</button></div>`}`;
+}
+function filterCards(q) { q = q.toLowerCase().trim(); $$('.card').forEach(c => c.style.display = c.dataset.n.includes(q) ? '' : 'none'); }
+
+let tmpPhoto = null;
+function photoPrev() { return tmpPhoto ? `<img class="av xl" src="${tmpPhoto}" alt="">` : `<div class="av xl" style="background:#eef1f5;color:#9aa3b0">📷</div>`; }
+function fld(label, id, val, type = 'text', cls = '') { return `<label class="${cls}">${label}<input id="${id}" type="${type}" value="${esc(val || '')}"></label>`; }
+function editStudent(id) {
+  const g = G(); const s = id ? g.students.find(x => x.id === id) : {};
+  if (!s) return;
+  tmpPhoto = s.photo || null;
+  let summary = '';
+  if (id) {
+    const a = attStats(g, id); const f = finalGrade(g, id, '');
+    const partRows = g.mode === 'ra'
+      ? g.ra.ras.map(ra => `<tr><td><b>${esc(ra.code)}</b> ${esc(ra.name)}</td><td class="num">${fmtN(num(ra.weight))} %</td><td class="num v ${gcls(g, f.parts[ra.id])}"><b>${fmt(f.parts[ra.id])}</b></td></tr>
+          ${ra.criteria.map(c => `<tr class="small"><td style="padding-left:24px">${esc(c.code)}) ${esc(c.desc)}</td><td class="num muted">${fmtN(num(c.weight))} %</td><td class="num v ${gcls(g, f.crit[c.id])}">${fmt(f.crit[c.id])}</td></tr>`).join('')}`).join('')
+      : g.tp.cats.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${fmtN(num(c.weight))} %</td><td class="num v ${gcls(g, f.parts[c.id])}"><b>${fmt(f.parts[c.id])}</b></td></tr>`).join('');
+    summary = `<h3>Resumen</h3>
+      <div class="kv">
+        <div><b class="v ${gcls(g, f.final)}">${fmt(f.final)}</b><span>Nota final actual${f.capped ? ' ⚠' : ''}</span></div>
+        <div><b>${a.A}</b><span>Faltas sin justificar</span></div>
+        <div><b>${a.J}</b><span>Faltas justificadas</span></div>
+        <div><b>${a.R}</b><span>Retrasos</span></div>
+        <div><b class="${a.level === 'bad' ? 'v fail' : ''}">${fmt(a.pct, 1)} %</b><span>Porcentaje de faltas</span></div>
+      </div>
+      ${f.capped ? `<p class="small cap">⚠ ${esc(f.capped)}</p>` : ''}
+      ${partRows ? `<table class="simple" style="margin-top:12px"><thead><tr><th>${g.mode === 'ra' ? 'Resultado de aprendizaje / criterio' : 'Apartado'}</th><th class="num">Peso</th><th class="num">Nota</th></tr></thead><tbody>${partRows}</tbody></table>` : ''}`;
+  }
+  openModal(`<h2>${id ? 'Ficha del alumno' : 'Nuevo alumno'}</h2>
+    <div class="ficha">
+      <div class="ficha-photo">
+        <div id="phPrev">${photoPrev()}</div>
+        <label class="btn sm">📷 Elegir foto<input type="file" accept="image/*" hidden onchange="pickPhoto(this)"></label>
+        <button class="btn sm ghost" onclick="tmpPhoto=null;$('#phPrev').innerHTML=photoPrev()">Quitar foto</button>
+      </div>
+      <div class="form2">
+        ${fld('Nombre *', 'f_name', s.name)}${fld('Apellidos', 'f_surname', s.surname)}
+        ${fld('DNI / NIE', 'f_dni', s.dni)}${fld('Fecha de nacimiento', 'f_birth', s.birth, 'date')}
+        ${fld('Email', 'f_email', s.email, 'email')}${fld('Teléfono', 'f_phone', s.phone, 'tel')}
+        ${fld('Contacto familiar / tutor legal', 'f_contact', s.contact, 'text', 'full')}
+        <label class="full">Observaciones (adaptaciones, convalidaciones, etc.)<textarea id="f_notes" rows="3">${esc(s.notes || '')}</textarea></label>
+      </div>
+    </div>
+    ${summary}
+    <div class="mfoot">${id ? `<button class="btn danger" onclick="delStudent('${id}')">Eliminar alumno</button>` : ''}<span class="sp"></span>
+      <button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveStudent('${id || ''}')">Guardar</button></div>`, 'wide');
+}
+// Recorte cuadrado centrado y reducción a 320 px para no ocupar mucho espacio
+function squarePhoto(file, cb) {
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height), M = Math.min(320, side);
+      const c = document.createElement('canvas'); c.width = M; c.height = M;
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, M, M);
+      cb(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => toast('No se ha podido leer la imagen');
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+function pickPhoto(inp) {
+  const f = inp.files[0]; if (!f) return;
+  squarePhoto(f, url => { tmpPhoto = url; $('#phPrev').innerHTML = photoPrev(); });
+}
+
+/* ---------- Modo fotos rápidas ---------- */
+let qp = null;
+function startQuickPhotos() {
+  const g = G(); const all = sortedStudents(g);
+  if (!all.length) { toast('Añade primero alumnos'); return; }
+  const missing = all.filter(s => !s.photo);
+  qp = {onlyMissing: missing.length > 0, i: 0};
+  renderQuickPhotos();
+}
+function qpList() { const all = sortedStudents(G()); return qp.onlyMissing ? all.filter(s => !s.photo || s.id === qp.cur) : all; }
+function renderQuickPhotos() {
+  const list = qpList();
+  if (!list.length) { openModal(`<h2>📸 Fotos rápidas</h2><p>🎉 Todos los alumnos tienen ya su foto.</p><div class="mfoot"><span class="sp"></span><button class="btn primary" onclick="endQuickPhotos()">Terminar</button></div>`); return; }
+  if (qp.i >= list.length) qp.i = list.length - 1;
+  if (qp.i < 0) qp.i = 0;
+  const s = list[qp.i]; qp.cur = s.id;
+  openModal(`<div class="qp">
+    <div class="qp-top"><b>📸 Fotos rápidas</b><span class="muted">${qp.i + 1} / ${list.length}</span></div>
+    <label class="check small"><input type="checkbox" ${qp.onlyMissing ? 'checked' : ''} onchange="qp.onlyMissing=this.checked;qp.i=0;renderQuickPhotos()"> Solo alumnos sin foto</label>
+    <div class="qp-photo">${avatar(s, 'xl')}</div>
+    <div class="qp-name">${esc(fullName(s))}</div>
+    <label class="btn primary qp-shot">📷 ${s.photo ? 'Repetir foto' : 'Hacer foto'}<input type="file" accept="image/*" capture="environment" hidden onchange="qpTake(this)"></label>
+    <label class="qp-gal">o elegir de la galería<input type="file" accept="image/*" hidden onchange="qpTake(this)"></label>
+    <div class="qp-nav">
+      <button class="btn" onclick="qpMove(-1)" ${qp.i === 0 ? 'disabled' : ''}>◀ Anterior</button>
+      <button class="btn" onclick="qpMove(1)">${qp.i === list.length - 1 ? 'Fin' : 'Saltar ▶'}</button>
+    </div>
+    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="endQuickPhotos()">Terminar</button>
+  </div>`, 'qp-box');
+}
+function qpTake(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const id = qp.cur;
+  squarePhoto(f, url => {
+    const s = G().students.find(x => x.id === id); if (!s) return;
+    s.photo = url; save(); toast('Foto guardada: ' + s.name);
+    // Pasamos al siguiente alumno automáticamente
+    const list = qpList(); const pos = list.findIndex(x => x.id === id);
+    if (qp.onlyMissing) { qp.cur = null; const rest = qpList(); qp.i = Math.min(pos, rest.length - 1); }
+    else qp.i = pos + 1 < list.length ? pos + 1 : pos;
+    if (qp.onlyMissing && !qpList().length) { renderQuickPhotos(); return; }
+    if (!qp.onlyMissing && pos + 1 >= list.length) { toast('¡Último alumno hecho!'); }
+    renderQuickPhotos();
+  });
+}
+function qpMove(d) {
+  const list = qpList();
+  if (d > 0 && qp.i >= list.length - 1) { endQuickPhotos(); return; }
+  if (qp.onlyMissing) qp.cur = null;
+  qp.i += d; renderQuickPhotos();
+}
+function endQuickPhotos() { qp = null; closeModal(); renderAll(); }
+function saveStudent(id) {
+  const g = G();
+  const data = {name: $('#f_name').value.trim(), surname: $('#f_surname').value.trim(), dni: $('#f_dni').value.trim(), birth: $('#f_birth').value,
+    email: $('#f_email').value.trim(), phone: $('#f_phone').value.trim(), contact: $('#f_contact').value.trim(), notes: $('#f_notes').value, photo: tmpPhoto};
+  if (!data.name) { toast('El nombre es obligatorio'); $('#f_name').focus(); return; }
+  if (id) Object.assign(g.students.find(x => x.id === id), data);
+  else g.students.push(Object.assign({id: uid()}, data));
+  save(); closeModal(); renderAll(); toast('Alumno guardado');
+}
+function delStudent(id) {
+  const g = G(); const s = g.students.find(x => x.id === id);
+  if (!confirm(`¿Eliminar a ${fullName(s)} y todas sus notas y faltas? No se puede deshacer.`)) return;
+  g.students = g.students.filter(x => x.id !== id);
+  for (const k in g.grades) delete g.grades[k][id];
+  for (const d in g.attendance) delete g.attendance[d][id];
+  save(); closeModal(); renderAll();
+}
+function openImportList() {
+  openModal(`<h2>Pegar lista de alumnos</h2>
+    <div class="help">Pega un alumno por línea. Formatos válidos:<br>
+    • <code>Apellidos, Nombre</code><br>
+    • <code>Apellidos;Nombre;Email;DNI;Teléfono</code> (copiado de Excel también vale: columnas separadas por tabulador)<br>
+    Las fotos las puedes añadir después desde la ficha de cada alumno.</div>
+    <textarea id="il_text" rows="12" placeholder="García López, Ana&#10;Martínez Ruiz, Pablo&#10;…"></textarea>
+    <div class="mfoot"><span class="muted small" id="il_count"></span><span class="sp"></span><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="doImportList()">Añadir alumnos</button></div>`, 'wide');
+  $('#il_text').addEventListener('input', () => { const n = parseList($('#il_text').value).length; $('#il_count').textContent = n ? n + ' alumnos detectados' : ''; });
+}
+function parseList(t) {
+  return t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    let p;
+    if (l.includes('\t')) p = l.split('\t'); else if (l.includes(';')) p = l.split(';');
+    if (p) { p = p.map(x => x.trim()); return {surname: p[0] || '', name: p[1] || '', email: p[2] || '', dni: p[3] || '', phone: p[4] || ''}; }
+    if (l.includes(',')) { const [a, ...b] = l.split(','); return {surname: a.trim(), name: b.join(',').trim()}; }
+    const w = l.split(/\s+/); return {name: w[0], surname: w.slice(1).join(' ')};
+  }).filter(s => s.name || s.surname).map(s => { if (!s.name) { s.name = s.surname; s.surname = ''; } return s; });
+}
+function doImportList() {
+  const g = G(); const list = parseList($('#il_text').value);
+  if (!list.length) { toast('No se ha detectado ningún alumno'); return; }
+  for (const s of list) g.students.push(Object.assign({id: uid(), birth: '', contact: '', notes: '', photo: null}, s));
+  save(); closeModal(); renderAll(); toast(list.length + ' alumnos añadidos');
+}
+
+/* ---------- Asistencia ---------- */
+const ATT = [['P', 'Presente'], ['R', 'Retraso'], ['A', 'Falta'], ['J', 'Justif.']];
+function viewAttendance(g, v) {
+  const seg = `<div class="seg"><button class="${ui.attView === 'dia' ? 'on' : ''}" onclick="ui.attView='dia';saveUI();rerender()">Pasar lista</button><button class="${ui.attView === 'resumen' ? 'on' : ''}" onclick="ui.attView='resumen';saveUI();rerender()">Resumen de faltas</button></div>`;
+  const list = sortedStudents(g);
+  if (!list.length) { v.innerHTML = `<div class="toolbar">${seg}</div><div class="empty">Añade primero alumnos al grupo.</div>`; return; }
+  if (ui.attView === 'resumen') return viewAttSummary(g, v, seg, list);
+  const d = ui.attDate; const day = g.attendance[d] || {};
+  const cnt = {P: 0, R: 0, A: 0, J: 0}; let unmarked = 0;
+  list.forEach(s => day[s.id] ? cnt[day[s.id]]++ : unmarked++);
+  const dates = Object.keys(g.attendance).sort().reverse();
+  v.innerHTML = `
+    <div class="toolbar">${seg}<span class="sp"></span>
+      <div class="date-nav"><button class="btn sm" onclick="shiftDay(-1)" title="Día anterior">◀</button>
+      <input type="date" value="${d}" onchange="ui.attDate=this.value||todayStr();rerender()">
+      <button class="btn sm" onclick="shiftDay(1)" title="Día siguiente">▶</button>
+      <button class="btn sm" onclick="ui.attDate=todayStr();rerender()">Hoy</button></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar" style="margin-bottom:10px">
+        <b>${(s => s.charAt(0).toUpperCase() + s.slice(1))(fmtDateLong(d))}</b><span class="sp"></span>
+        <label class="small muted" style="display:flex;align-items:center;gap:6px">Horas de esta sesión
+          <input type="number" min="0" step="0.5" style="width:70px" value="${g.attendance[d] ? sessionH(g, d) : num(g.settings.hoursPerSession) || 1}" onchange="setSessionH(this.value)"></label>
+        <button class="btn sm" onclick="markAllPresent()">✓ Marcar el resto como presentes</button>
+        ${g.attendance[d] ? `<button class="btn sm danger" onclick="clearDay()">Borrar este día</button>` : ''}
+      </div>
+      <div class="daystats">
+        <span>✅ Presentes <b>${cnt.P}</b></span><span>⏰ Retrasos <b>${cnt.R}</b></span><span>❌ Faltas <b>${cnt.A}</b></span><span>📄 Justificadas <b>${cnt.J}</b></span>${unmarked ? `<span class="muted">Sin marcar <b>${unmarked}</b></span>` : ''}
+      </div>
+      <div class="att-list">${list.map(s => `
+        <div class="att-row">${avatar(s)}<div class="att-name" onclick="editStudent('${s.id}')">${esc(fullName(s))}</div>
+          <div class="att-btns">${ATT.map(([c, l]) => `<button class="ab ${c} ${day[s.id] === c ? 'on' : ''}" onclick="setAtt('${s.id}','${c}')">${l}</button>`).join('')}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    ${dates.length ? `<h3>Días registrados (${dates.length})</h3><div class="chips">${dates.map(x => {
+      const a = Object.values(g.attendance[x]).filter(c => c === 'A').length;
+      return `<span class="chip ${x === d ? 'on' : ''}" onclick="ui.attDate='${x}';rerender()">${fmtDate(x)}${a ? `<span class="cnt">${a}✕</span>` : ''}</span>`;
+    }).join('')}</div>` : ''}`;
+}
+function shiftDay(n) { const t = new Date(ui.attDate + 'T12:00'); t.setDate(t.getDate() + n); ui.attDate = dstr(t); rerender(); }
+function ensureDay(g, d) { if (!g.attendance[d]) { g.attendance[d] = {}; if (g.sessionHours[d] == null) g.sessionHours[d] = num(g.settings.hoursPerSession) || 1; } return g.attendance[d]; }
+function setAtt(sid, c) {
+  const g = G(); const day = ensureDay(g, ui.attDate);
+  if (day[sid] === c) delete day[sid]; else day[sid] = c;
+  save(); rerender();
+}
+function markAllPresent() { const g = G(); const day = ensureDay(g, ui.attDate); g.students.forEach(s => { if (!day[s.id]) day[s.id] = 'P'; }); save(); rerender(); }
+function setSessionH(v) { const g = G(); ensureDay(g, ui.attDate); g.sessionHours[ui.attDate] = num(v); save(); }
+function clearDay() { if (!confirm('¿Borrar todo lo registrado el ' + fmtDateLong(ui.attDate) + '?')) return; const g = G(); delete g.attendance[ui.attDate]; delete g.sessionHours[ui.attDate]; save(); rerender(); }
+function viewAttSummary(g, v, seg, list) {
+  const s0 = g.settings; const anyDay = Object.keys(g.attendance).length;
+  v.innerHTML = `
+    <div class="toolbar">${seg}<span class="sp"></span><button class="btn" onclick="exportAttCSV()">⬇ Exportar a Excel</button><button class="btn" onclick="print()">🖨 Imprimir</button></div>
+    <div class="help">${num(s0.totalHours) > 0 ? `El porcentaje se calcula sobre las <b>${fmtN(num(s0.totalHours))} horas</b> totales del módulo.` : `El porcentaje se calcula sobre las horas registradas hasta ahora. Si pones las horas totales del módulo en <a href="#" onclick="setTab('ajustes');return false">Ajustes del grupo</a>, se calculará sobre el total.`}
+    Límite de faltas: <b>${fmtN(num(s0.absenceLimit))} %</b>.${num(s0.latesPerAbsence) > 0 ? ` Cada <b>${fmtN(num(s0.latesPerAbsence))} retrasos</b> cuentan como una falta.` : ''} Las faltas justificadas no cuentan para el porcentaje.</div>
+    ${!anyDay ? '<div class="empty">Aún no has pasado lista ningún día.</div>' : `
+    <div class="tablewrap"><table class="grid"><thead><tr>
+      <th class="stick">Alumno</th><th>Presente</th><th>Retrasos</th><th>Faltas</th><th>Justificadas</th><th>Horas faltadas</th><th>% faltas</th><th>Estado</th></tr></thead>
+      <tbody>${list.map(s => { const a = attStats(g, s.id); return `<tr>
+        <td class="stick"><div class="sname" onclick="editStudent('${s.id}')">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>
+        <td>${a.P}</td><td>${a.R}</td><td>${a.A}</td><td>${a.J}</td><td>${fmtN(a.hA + a.extra)}</td><td><b>${fmt(a.pct, 1)} %</b></td>
+        <td><span class="badge ${a.level}">${a.level === 'bad' ? 'Supera el límite' : a.level === 'warn' ? 'Cerca del límite' : 'Correcto'}</span></td></tr>`; }).join('')}
+      </tbody></table></div>`}`;
+}
+function exportAttCSV() {
+  const g = G(); const dates = Object.keys(g.attendance).sort();
+  const rows = [['Apellidos', 'Nombre', ...dates.map(d => d.split('-').reverse().join('/')), 'Presente', 'Retrasos', 'Faltas', 'Justificadas', 'Horas faltadas', '% faltas']];
+  for (const s of sortedStudents(g)) {
+    const a = attStats(g, s.id);
+    rows.push([s.surname, s.name, ...dates.map(d => ({P: 'P', R: 'R', A: 'F', J: 'J'})[g.attendance[d][s.id]] || ''), a.P, a.R, a.A, a.J, a.hA + a.extra, Math.round(a.pct * 10) / 10]);
+  }
+  download(`Asistencia ${safeName(g.name)} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+}
+
+/* ---------- Notas ---------- */
+function periodSelect(g) {
+  return `<select style="width:auto" onchange="ui.period=this.value;rerender()"><option value="">Todo el curso</option>${g.settings.periods.map(p => `<option value="${p.id}" ${ui.period === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+}
+function viewGrades(g, v) {
+  const list = sortedStudents(g);
+  const isRA = g.mode === 'ra';
+  const allItems = isRA ? g.ra.items : g.tp.items;
+  const items = allItems.filter(it => !ui.period || it.period === ui.period);
+  const toolbar = `<div class="toolbar">
+      <label class="muted small" style="display:flex;gap:6px;align-items:center">Ver: ${periodSelect(g)}</label>
+      <span class="sp"></span>
+      <button class="btn" onclick="setTab('evaluacion')">⚖️ ${allItems.length ? 'Añadir actividades / cambiar pesos' : 'Configurar criterios'}</button>
+      <button class="btn" onclick="exportGradesCSV()">⬇ Exportar a Excel</button><button class="btn" onclick="print()">🖨 Imprimir</button>
+    </div>`;
+  if (!list.length) { v.innerHTML = toolbar + '<div class="empty">Añade primero alumnos al grupo.</div>'; return; }
+  if (isRA && !g.ra.ras.length) { v.innerHTML = toolbar + `<div class="empty">Aún no has definido los resultados de aprendizaje.<br><br><button class="btn primary" onclick="setTab('evaluacion')">Definir RA y criterios</button></div>`; return; }
+  if (!allItems.length) { v.innerHTML = toolbar + `<div class="empty">Aún no hay actividades, exámenes ni prácticas para poner nota.<br><br><button class="btn primary" onclick="setTab('evaluacion')">Crear actividades</button></div>`; return; }
+
+  const inp = (it, s) => { const val = g.grades[it.id]?.[s.id]; const has = !(val === '' || val == null);
+    return `<td><input class="g ${has ? gcls(g, +val) : ''}" inputmode="decimal" data-i="${it.id}" data-s="${s.id}" value="${has ? fmtN(+val) : ''}" onchange="onGrade(this)" onkeydown="gradeKey(event,this)"></td>`; };
+  const cell = (k, val, cls = '') => `<td class="${cls}" data-k="${k}"><span class="v ${gcls(g, val)}">${fmt(val)}</span></td>`;
+  const finalCell = f => `<td class="final" data-k="final"><span class="v ${gcls(g, f.final)}">${fmt(f.final)}</span>${f.capped ? ` <span class="cap" title="${esc(f.capped)}">⚠</span>` : ''}</td>`;
+  const itemHead = it => `<th class="it" title="${esc(it.name)}">${esc(it.name)}<small>${it.date ? fmtDate(it.date) + ' · ' : ''}peso ${fmtN(num(itemW(it)))}${isRA ? '<br>' + critCodes(g, it) : ''}</small></th>`;
+  let head, rows;
+  if (!isRA) {
+    const byCat = g.tp.cats.map(c => ({c, its: items.filter(it => it.catId === c.id)}));
+    head = `<tr><th class="stick" rowspan="2">Alumno</th>${byCat.map(({c, its}) => `<th class="cat" colspan="${its.length + 1}">${esc(c.name)} · ${fmtN(num(c.weight))} %</th>`).join('')}<th class="final" rowspan="2">Nota final</th></tr>
+      <tr>${byCat.map(({its}) => its.map(itemHead).join('') + `<th class="avg">Media</th>`).join('')}</tr>`;
+    rows = list.map(s => { const f = finalGrade(g, s.id, ui.period);
+      return `<tr data-sid="${s.id}"><td class="stick"><div class="sname" onclick="editStudent('${s.id}')">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>
+        ${byCat.map(({c, its}) => its.map(it => inp(it, s)).join('') + cell('p_' + c.id, f.parts[c.id], 'avg')).join('')}${finalCell(f)}</tr>`; }).join('');
+  } else {
+    head = `<tr><th class="stick" rowspan="2">Alumno</th>${items.length ? `<th class="cat" colspan="${items.length}">Actividades</th>` : ''}<th class="ra" colspan="${g.ra.ras.length}">Resultados de aprendizaje</th><th class="final" rowspan="2">Nota final</th></tr>
+      <tr>${items.map(itemHead).join('')}${g.ra.ras.map(ra => `<th class="avg" title="${esc(ra.name)}">${esc(ra.code)}<small style="display:block;font-weight:400;color:var(--muted)">${fmtN(num(ra.weight))} %</small></th>`).join('')}</tr>`;
+    rows = list.map(s => { const f = finalGrade(g, s.id, ui.period);
+      return `<tr data-sid="${s.id}"><td class="stick"><div class="sname" onclick="editStudent('${s.id}')" title="Ver desglose por criterios">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>
+        ${items.map(it => inp(it, s)).join('')}${g.ra.ras.map(ra => cell('p_' + ra.id, f.parts[ra.id], 'avg')).join('')}${finalCell(f)}</tr>`; }).join('');
+  }
+  v.innerHTML = toolbar + `
+    <div class="help noprint">Escribe las notas de 0 a 10 (puedes usar coma). Pulsa <b>Intro</b> para bajar al siguiente alumno. Las casillas vacías no cuentan para la media${g.settings.emptyAsZero ? ' <b>(ahora mismo están configuradas para contar como 0)</b>' : ''}. Haz clic en un alumno para ver su ${isRA ? 'desglose por criterios' : 'ficha'}.</div>
+    <div class="tablewrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+}
+function critCodes(g, it) {
+  const out = [];
+  for (const ra of g.ra.ras) { const cs = ra.criteria.filter(c => (it.crits || []).includes(c.id)); if (cs.length) out.push(esc(ra.code) + ': ' + cs.map(c => esc(c.code)).join(',')); }
+  return out.join(' · ') || '<span style="color:var(--bad)">sin criterios</span>';
+}
+function onGrade(el) {
+  const g = G(); const it = el.dataset.i, sid = el.dataset.s;
+  const raw = el.value.trim().replace(',', '.');
+  if (raw === '') { if (g.grades[it]) delete g.grades[it][sid]; el.className = 'g'; }
+  else {
+    const n = parseFloat(raw);
+    if (isNaN(n) || n < 0 || n > 10 || !/^\d*\.?\d*$/.test(raw)) { el.classList.add('err'); toast('La nota debe ser un número entre 0 y 10'); return; }
+    (g.grades[it] ||= {})[sid] = n; el.value = fmtN(n); el.className = 'g ' + gcls(g, n);
+  }
+  save(); updateRow(sid);
+}
+function updateRow(sid) {
+  const g = G(); const tr = document.querySelector(`tr[data-sid="${sid}"]`); if (!tr) return;
+  const f = finalGrade(g, sid, ui.period);
+  tr.querySelectorAll('td[data-k]').forEach(td => {
+    const k = td.dataset.k;
+    if (k === 'final') td.innerHTML = `<span class="v ${gcls(g, f.final)}">${fmt(f.final)}</span>${f.capped ? ` <span class="cap" title="${esc(f.capped)}">⚠</span>` : ''}`;
+    else { const val = f.parts[k.slice(2)]; td.innerHTML = `<span class="v ${gcls(g, val)}">${fmt(val)}</span>`; }
+  });
+}
+function gradeKey(e, el) {
+  if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const col = $$(`input.g[data-i="${el.dataset.i}"]`); const i = col.indexOf(el);
+  const nx = col[i + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (nx) { el.blur(); nx.focus(); nx.select(); } else el.blur();
+}
+function exportGradesCSV() {
+  const g = G(); const isRA = g.mode === 'ra';
+  const items = (isRA ? g.ra.items : g.tp.items).filter(it => !ui.period || it.period === ui.period);
+  const parts = isRA ? g.ra.ras.map(r => ({id: r.id, name: r.code + ' (' + fmtN(num(r.weight)) + '%)'})) : g.tp.cats.map(c => ({id: c.id, name: c.name + ' (' + fmtN(num(c.weight)) + '%)'}));
+  const rows = [['Apellidos', 'Nombre', ...items.map(it => it.name), ...parts.map(p => p.name), 'Nota final']];
+  for (const s of sortedStudents(g)) {
+    const f = finalGrade(g, s.id, ui.period);
+    const r2 = v => v == null ? '' : Math.round(v * 100) / 100;
+    rows.push([s.surname, s.name, ...items.map(it => { const v = g.grades[it.id]?.[s.id]; return v == null || v === '' ? '' : +v; }), ...parts.map(p => r2(f.parts[p.id])), r2(f.final)]);
+  }
+  const per = ui.period ? ' ' + periodName(g, ui.period) : '';
+  download(`Notas ${safeName(g.name)}${safeName(per) !== 'grupo' ? ' ' + safeName(per) : ''} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+}
+
+/* ---------- Criterios de evaluación ---------- */
+function viewEval(g, v) {
+  v.innerHTML = `
+    <div class="panel"><h2 style="margin-bottom:6px">Sistema de evaluación de este grupo</h2>
+      <p class="muted small" style="margin:0 0 12px">Puedes cambiarlo cuando quieras: la configuración y las notas del otro sistema se conservan por si vuelves a él.</p>
+      <div onchange="setMode(document.querySelector('input[name=ev_mode]:checked').value)">${modeCards('ev_mode', g.mode)}</div>
+    </div>
+    ${g.mode === 'ra' ? evalRA(g) : evalTP(g)}`;
+}
+function setMode(m) {
+  const g = G(); if (g.mode === m) return;
+  g.mode = m; save(); renderAll();
+  toast(m === 'ra' ? 'Ahora evalúas por resultados de aprendizaje' : 'Ahora evalúas por teoría y prácticas');
+}
+function sumBadge(total) { const ok = Math.abs(total - 100) < 0.01; return `<span class="sum ${ok ? 'ok' : 'bad'}">Total: ${fmtN(total)} % ${ok ? '✓' : '(debería sumar 100 %)'}</span>`; }
+function periodOpts(g, sel) { return `<option value="">—</option>` + g.settings.periods.map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join(''); }
+
+function evalTP(g) {
+  const total = g.tp.cats.reduce((a, c) => a + num(c.weight), 0);
+  return `
+  <div class="panel">
+    <h2>1. Apartados y su peso en la nota final ${sumBadge(total)}</h2>
+    <table class="simple"><thead><tr><th>Apartado</th><th class="w-s">Peso (%)</th><th class="num w-s">Actividades</th><th class="w-xs"></th></tr></thead><tbody>
+      ${g.tp.cats.map(c => `<tr>
+        <td><input value="${esc(c.name)}" onchange="setCat('${c.id}','name',this.value)"></td>
+        <td><input type="number" min="0" max="100" step="any" value="${c.weight}" onchange="setCat('${c.id}','weight',this.value)"></td>
+        <td class="num">${g.tp.items.filter(i => i.catId === c.id).length}</td>
+        <td><button class="x" title="Eliminar apartado" onclick="delCat('${c.id}')">✕</button></td></tr>`).join('')}
+    </tbody></table>
+    <div class="toolbar" style="margin:10px 0 0"><button class="btn sm" onclick="addCat()">+ Añadir apartado</button>
+      <span class="muted small">Ejemplos: Teoría, Prácticas, Trabajos, Actitud…</span></div>
+    <label class="lbl" style="margin-top:16px;max-width:420px">Nota mínima en cada apartado para hacer media (0 = sin mínimo)
+      <input type="number" min="0" max="10" step="any" value="${g.settings.tpMinGrade}" onchange="setGS('tpMinGrade',num(this.value))"></label>
+    <p class="muted small" style="margin:6px 0 0">Si un alumno no llega al mínimo en algún apartado, su nota final queda como máximo en ${num(g.settings.passGrade) - 1}.</p>
+  </div>
+  <div class="panel">
+    <h2>2. Exámenes, prácticas y actividades</h2>
+    <div class="help">Cada actividad va dentro de un apartado. La nota del apartado es la media de sus actividades según su <b>peso relativo</b>: un examen con peso 2 cuenta el doble que una práctica con peso 1.</div>
+    ${g.tp.cats.length ? `${g.tp.items.length ? `<table class="simple"><thead><tr><th>Nombre</th><th class="w-m">Apartado</th><th class="w-m">Evaluación</th><th class="w-m">Fecha</th><th class="w-s">Peso relativo</th><th class="w-xs"></th></tr></thead><tbody>
+      ${g.tp.items.map(it => `<tr>
+        <td><input value="${esc(it.name)}" onchange="setItem('${it.id}','name',this.value)"></td>
+        <td><select onchange="setItem('${it.id}','catId',this.value)">${g.tp.cats.map(c => `<option value="${c.id}" ${c.id === it.catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></td>
+        <td><select onchange="setItem('${it.id}','period',this.value)">${periodOpts(g, it.period)}</select></td>
+        <td><input type="date" value="${it.date || ''}" onchange="setItem('${it.id}','date',this.value)"></td>
+        <td><input type="number" min="0" step="any" value="${itemW(it)}" onchange="setItem('${it.id}','weight',num(this.value))"></td>
+        <td><button class="x" title="Eliminar" onclick="delItem('${it.id}')">✕</button></td></tr>`).join('')}
+    </tbody></table>` : '<p class="muted">Todavía no hay actividades.</p>'}
+    <div class="toolbar" style="margin:10px 0 0">${g.tp.cats.map(c => `<button class="btn sm" onclick="addItem('${c.id}')">+ Añadir a «${esc(c.name)}»</button>`).join('')}</div>` : '<p class="muted">Crea antes algún apartado.</p>'}
+  </div>`;
+}
+function setCat(id, f, v) { const g = G(); const c = g.tp.cats.find(x => x.id === id); c[f] = f === 'weight' ? num(v) : v; save(); rerender(); }
+function addCat() { const g = G(); g.tp.cats.push({id: uid(), name: 'Nuevo apartado', weight: 0}); save(); rerender(); }
+function delCat(id) {
+  const g = G(); const its = g.tp.items.filter(i => i.catId === id);
+  if (its.length && !confirm(`Este apartado tiene ${its.length} actividades con sus notas. ¿Eliminarlo todo?`)) return;
+  its.forEach(i => delete g.grades[i.id]);
+  g.tp.items = g.tp.items.filter(i => i.catId !== id); g.tp.cats = g.tp.cats.filter(c => c.id !== id);
+  save(); rerender();
+}
+function curItems(g) { return g.mode === 'ra' ? g.ra.items : g.tp.items; }
+function addItem(catId) {
+  const g = G(); const n = curItems(g).length + 1;
+  const it = {id: uid(), name: g.mode === 'ra' ? 'Actividad ' + n : (g.tp.cats.find(c => c.id === catId)?.name || 'Actividad') + ' ' + (g.tp.items.filter(i => i.catId === catId).length + 1),
+    date: todayStr(), period: ui.period || '', weight: 1};
+  if (g.mode === 'ra') it.crits = []; else it.catId = catId;
+  curItems(g).push(it); save(); rerender();
+}
+function setItem(id, f, v) { const g = G(); const it = curItems(g).find(x => x.id === id); it[f] = v; save(); rerender(); }
+function delItem(id) {
+  const g = G(); const hasGrades = g.grades[id] && Object.keys(g.grades[id]).length;
+  if (hasGrades && !confirm('Esta actividad ya tiene notas puestas. ¿Eliminarla con sus notas?')) return;
+  delete g.grades[id];
+  if (g.mode === 'ra') g.ra.items = g.ra.items.filter(i => i.id !== id); else g.tp.items = g.tp.items.filter(i => i.id !== id);
+  save(); rerender();
+}
+
+function evalRA(g) {
+  const total = g.ra.ras.reduce((a, r) => a + num(r.weight), 0);
+  const usedCrits = new Set(g.ra.items.flatMap(i => i.crits || []));
+  const unused = g.ra.ras.flatMap(r => r.criteria.filter(c => !usedCrits.has(c.id)).map(c => r.code + c.code + ')'));
+  return `
+  <div class="panel">
+    <h2>1. Resultados de aprendizaje y criterios ${g.ra.ras.length ? sumBadge(total) : ''}</h2>
+    <div class="help">Pon cada RA con su peso en la nota del módulo y, dentro, sus criterios de evaluación con su peso dentro del RA (los de cada RA deberían sumar 100 %).<br>
+    <b>Cálculo:</b> nota de cada criterio = media de las actividades que lo evalúan → nota del RA = media ponderada de sus criterios → nota final = media ponderada de los RA.</div>
+    ${g.ra.ras.map(ra => { const ct = ra.criteria.reduce((a, c) => a + num(c.weight), 0); return `
+      <div class="rablock">
+        <div class="rahead">
+          <input value="${esc(ra.code)}" title="Código" onchange="setRA('${ra.id}','code',this.value)">
+          <input value="${esc(ra.name)}" placeholder="Descripción del resultado de aprendizaje" onchange="setRA('${ra.id}','name',this.value)">
+          <div style="display:flex;align-items:center;gap:4px"><input type="number" min="0" step="any" value="${ra.weight}" title="Peso del RA en la nota final" onchange="setRA('${ra.id}','weight',this.value)">%</div>
+          <button class="x" title="Eliminar RA" onclick="delRA('${ra.id}')">✕</button>
+        </div>
+        <table class="simple" style="margin-top:8px"><thead><tr><th class="w-xs">Criterio</th><th>Descripción</th><th class="w-s">Peso en el RA (%)</th><th class="w-xs"></th></tr></thead><tbody>
+          ${ra.criteria.map(c => `<tr>
+            <td><input value="${esc(c.code)}" onchange="setCrit('${ra.id}','${c.id}','code',this.value)"></td>
+            <td><input value="${esc(c.desc)}" placeholder="Descripción del criterio" onchange="setCrit('${ra.id}','${c.id}','desc',this.value)"></td>
+            <td><input type="number" min="0" step="any" value="${c.weight}" onchange="setCrit('${ra.id}','${c.id}','weight',this.value)"></td>
+            <td><button class="x" onclick="delCrit('${ra.id}','${c.id}')">✕</button></td></tr>`).join('')}
+        </tbody></table>
+        <div class="toolbar" style="margin:8px 0 0"><button class="btn sm" onclick="addCrit('${ra.id}')">+ Criterio</button>
+          ${ra.criteria.length ? `<button class="btn sm ghost" onclick="equalCrit('${ra.id}')">Repartir pesos por igual</button>${sumBadge(ct)}` : ''}</div>
+      </div>`; }).join('')}
+    <div class="toolbar" style="margin:6px 0 0"><button class="btn sm primary" onclick="addRA()">+ Añadir resultado de aprendizaje</button>
+      ${g.ra.ras.length ? `<button class="btn sm ghost" onclick="equalRA()">Repartir pesos de los RA por igual</button>` : ''}</div>
+    <label class="check" style="margin-top:16px"><input type="checkbox" ${g.settings.raRequireAll ? 'checked' : ''} onchange="setGS('raRequireAll',this.checked)">
+      <span>Hay que superar <b>todos</b> los RA para aprobar el módulo (si alguno está por debajo de ${fmtN(num(g.settings.passGrade))}, la nota final queda como máximo en ${num(g.settings.passGrade) - 1}).</span></label>
+  </div>
+  <div class="panel">
+    <h2>2. Actividades e instrumentos de evaluación</h2>
+    <div class="help">Para cada actividad (examen, práctica, proyecto…) marca qué criterios evalúa. La nota que pongas en la actividad cuenta para todos los criterios marcados.</div>
+    ${g.ra.ras.some(r => r.criteria.length) ? `
+      ${g.ra.items.length ? `<table class="simple"><thead><tr><th class="w-m">Nombre</th><th class="w-m">Evaluación</th><th class="w-s">Fecha</th><th class="w-xs">Peso</th><th>Criterios que evalúa</th><th class="w-xs"></th></tr></thead><tbody>
+        ${g.ra.items.map(it => `<tr>
+          <td><input value="${esc(it.name)}" onchange="setItem('${it.id}','name',this.value)"></td>
+          <td><select onchange="setItem('${it.id}','period',this.value)">${periodOpts(g, it.period)}</select></td>
+          <td><input type="date" value="${it.date || ''}" onchange="setItem('${it.id}','date',this.value)"></td>
+          <td><input type="number" min="0" step="any" value="${itemW(it)}" title="Peso relativo frente a otras actividades del mismo criterio" onchange="setItem('${it.id}','weight',num(this.value))"></td>
+          <td><div class="crit-chips">${g.ra.ras.filter(r => r.criteria.length).map(r => `<span class="crit-ra">${esc(r.code)}</span>` + r.criteria.map(c => { const on = (it.crits || []).includes(c.id);
+            return `<label class="${on ? 'on' : ''}" title="${esc(c.desc)}"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleCrit('${it.id}','${c.id}',this.checked)">${esc(c.code)}</label>`; }).join('')).join('')}</div></td>
+          <td><button class="x" onclick="delItem('${it.id}')">✕</button></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">Todavía no hay actividades.</p>'}
+      <div class="toolbar" style="margin:10px 0 0"><button class="btn sm primary" onclick="addItem()">+ Añadir actividad</button></div>
+      ${unused.length && g.ra.items.length ? `<p class="small" style="color:var(--warn)">⚠ Criterios que todavía no evalúa ninguna actividad: ${unused.map(esc).join(', ')}</p>` : ''}
+    ` : '<p class="muted">Crea antes los RA y sus criterios de evaluación.</p>'}
+  </div>`;
+}
+function getRA(id) { return G().ra.ras.find(r => r.id === id); }
+function addRA() { const g = G(); const n = g.ra.ras.length + 1; g.ra.ras.push({id: uid(), code: 'RA' + n, name: '', weight: 0, criteria: []}); save(); rerender(); }
+function setRA(id, f, v) { getRA(id)[f] = f === 'weight' ? num(v) : v; save(); rerender(); }
+function delRA(id) {
+  const g = G(); const ra = getRA(id);
+  if (!confirm(`¿Eliminar ${ra.code} y sus criterios?`)) return;
+  const ids = ra.criteria.map(c => c.id);
+  g.ra.items.forEach(i => i.crits = (i.crits || []).filter(c => !ids.includes(c)));
+  g.ra.ras = g.ra.ras.filter(r => r.id !== id); save(); rerender();
+}
+function addCrit(raId) { const ra = getRA(raId); const code = String.fromCharCode(97 + (ra.criteria.length % 26)); ra.criteria.push({id: uid(), code, desc: '', weight: 0}); save(); rerender(); }
+function setCrit(raId, cid, f, v) { const c = getRA(raId).criteria.find(x => x.id === cid); c[f] = f === 'weight' ? num(v) : v; save(); rerender(); }
+function delCrit(raId, cid) { const g = G(); const ra = getRA(raId); ra.criteria = ra.criteria.filter(c => c.id !== cid); g.ra.items.forEach(i => i.crits = (i.crits || []).filter(c => c !== cid)); save(); rerender(); }
+function equalCrit(raId) { const ra = getRA(raId); const n = ra.criteria.length; ra.criteria.forEach(c => c.weight = Math.round(10000 / n) / 100); save(); rerender(); }
+function equalRA() { const g = G(); const n = g.ra.ras.length; g.ra.ras.forEach(r => r.weight = Math.round(10000 / n) / 100); save(); rerender(); }
+function toggleCrit(itemId, cid, on) { const it = G().ra.items.find(i => i.id === itemId); it.crits = it.crits || []; if (on) { if (!it.crits.includes(cid)) it.crits.push(cid); } else it.crits = it.crits.filter(c => c !== cid); save(); rerender(); }
+
+/* ---------- Ajustes del grupo ---------- */
+function viewSettings(g, v) {
+  const s = g.settings;
+  v.innerHTML = `
+  <div class="panel"><h2>Datos del grupo</h2>
+    <div class="setgrid">
+      <label class="lbl">Nombre del grupo<input value="${esc(g.name)}" onchange="setG('name',this.value)"></label>
+      <label class="lbl">Módulo<input value="${esc(g.module)}" onchange="setG('module',this.value)"></label>
+      <label class="lbl">Curso / ciclo<input value="${esc(g.course)}" onchange="setG('course',this.value)"></label>
+      <label class="lbl">Año académico<input value="${esc(g.year)}" onchange="setG('year',this.value)"></label>
+    </div></div>
+  <div class="panel"><h2>Asistencia</h2>
+    <div class="setgrid">
+      <label class="lbl">Horas totales del módulo (0 = usar las horas registradas)<input type="number" min="0" step="any" value="${s.totalHours}" onchange="setGS('totalHours',num(this.value))"></label>
+      <label class="lbl">Horas por sesión (valor por defecto)<input type="number" min="0" step="0.5" value="${s.hoursPerSession}" onchange="setGS('hoursPerSession',num(this.value))"></label>
+      <label class="lbl">Límite de faltas sin justificar (%)<input type="number" min="0" max="100" step="any" value="${s.absenceLimit}" onchange="setGS('absenceLimit',num(this.value))"></label>
+      <label class="lbl">Cuántos retrasos equivalen a una falta (0 = no cuentan)<input type="number" min="0" step="1" value="${s.latesPerAbsence}" onchange="setGS('latesPerAbsence',num(this.value))"></label>
+    </div></div>
+  <div class="panel"><h2>Notas</h2>
+    <div class="setgrid">
+      <label class="lbl">Nota para aprobar<input type="number" min="0" max="10" step="any" value="${s.passGrade}" onchange="setGS('passGrade',num(this.value)||5)"></label>
+    </div>
+    <label class="check" style="margin-top:14px"><input type="checkbox" ${s.emptyAsZero ? 'checked' : ''} onchange="setGS('emptyAsZero',this.checked)">
+      <span>Contar las notas vacías como 0 (útil al cerrar la evaluación para quien no entregó). Si no lo marcas, las casillas vacías no cuentan para la media.</span></label>
+    <h3>Evaluaciones / trimestres</h3>
+    <table class="simple" style="max-width:480px"><tbody>${s.periods.map(p => `<tr><td><input value="${esc(p.name)}" onchange="setPeriod('${p.id}',this.value)"></td><td class="w-xs"><button class="x" onclick="delPeriod('${p.id}')">✕</button></td></tr>`).join('')}</tbody></table>
+    <button class="btn sm" style="margin-top:8px" onclick="addPeriod()">+ Añadir evaluación</button>
+  </div>
+  <div class="panel"><h2>Copias y compartir</h2>
+    <div class="toolbar">
+      <button class="btn" onclick="duplicateStructure()">📑 Crear otro grupo con estos mismos criterios (sin alumnos)</button>
+      <button class="btn" onclick="exportGroup()">⬇ Exportar solo este grupo</button>
+    </div>
+    <p class="muted small" style="margin:0">«Exportar solo este grupo» genera un archivo que otro compañero puede importar con «Restaurar / importar copia» → «Añadir a mis grupos».</p>
+  </div>
+  <div class="panel" style="border-color:#f1c4c4"><h2 style="color:var(--bad)">Zona peligrosa</h2>
+    <button class="btn danger" onclick="delGroup()">Eliminar este grupo y todos sus datos</button></div>`;
+}
+function setG(f, v) { G()[f] = v.trim(); save(); renderAll(); }
+function setGS(f, v) { G().settings[f] = v; save(); rerender(); }
+function setPeriod(id, v) { G().settings.periods.find(p => p.id === id).name = v; save(); }
+function addPeriod() { const s = G().settings; s.periods.push({id: uid(), name: (s.periods.length + 1) + 'ª Evaluación'}); save(); rerender(); }
+function delPeriod(id) {
+  const g = G(); if (!confirm('¿Eliminar esta evaluación? Las actividades asignadas a ella quedarán sin evaluación asignada (no se borran).')) return;
+  g.settings.periods = g.settings.periods.filter(p => p.id !== id);
+  [...g.tp.items, ...g.ra.items].forEach(i => { if (i.period === id) i.period = ''; });
+  if (ui.period === id) ui.period = '';
+  save(); rerender();
+}
+function duplicateStructure() {
+  const g = G(); const name = prompt('Nombre del nuevo grupo:', g.name + ' (copia)'); if (!name) return;
+  const n = newGroup({name: name.trim(), module: g.module, course: g.course, year: g.year});
+  cloneStructure(g, n); db.groups.push(n); ui.gid = n.id; ui.tab = 'alumnos';
+  save(); saveUI(); renderAll(); toast('Grupo creado con los mismos criterios');
+}
+function exportGroup() {
+  const g = G();
+  download(`Grupo ${safeName(g.name)} ${todayStr()}.json`, JSON.stringify({app: 'cuaderno-profesor', version: 1, exported: new Date().toISOString(), db: {version: 1, groups: [g]}}), 'application/json');
+}
+function delGroup() {
+  const g = G();
+  if (!confirm(`¿Eliminar el grupo «${g.name}» con todos sus alumnos, faltas y notas?\n\nEsto no se puede deshacer (salvo que tengas una copia de seguridad).`)) return;
+  db.groups = db.groups.filter(x => x.id !== g.id); ui.gid = db.groups[0]?.id || null; ui.tab = 'alumnos';
+  save(); saveUI(); renderAll();
+}
+
+/* ---------- Copias de seguridad ---------- */
+function exportBackup() {
+  if (!db.groups.length) { toast('Todavía no hay datos que guardar'); return; }
+  download(`Cuaderno copia ${todayStr()}.json`, JSON.stringify({app: 'cuaderno-profesor', version: 1, exported: new Date().toISOString(), db}), 'application/json');
+  db.lastBackup = Date.now(); save(); renderSidebar(); toast('Copia de seguridad descargada');
+}
+let pendingImport = null;
+function importBackup(inp) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      const d = data.db || data;
+      if (!Array.isArray(d.groups)) throw new Error('formato');
+      pendingImport = d;
+      const names = d.groups.map(g => esc(g.name)).join(', ');
+      openModal(`<h2>Importar copia</h2>
+        <p>El archivo contiene <b>${d.groups.length} grupo(s)</b>: ${names}.</p>
+        ${data.exported ? `<p class="muted small">Creado el ${new Date(data.exported).toLocaleString('es-ES')}</p>` : ''}
+        <div class="mfoot" style="flex-wrap:wrap"><button class="btn" onclick="closeModal()">Cancelar</button><span class="sp"></span>
+          <button class="btn" onclick="doImport('add')">Añadir a mis grupos</button>
+          ${db.groups.length ? `<button class="btn danger" onclick="doImport('replace')">Sustituir todos mis datos</button>` : `<button class="btn primary" onclick="doImport('replace')">Restaurar</button>`}
+        </div>`);
+    } catch (e) { alert('Este archivo no es una copia válida del cuaderno.'); }
+  };
+  r.readAsText(f);
+}
+function doImport(mode) {
+  const d = pendingImport; if (!d) return;
+  if (mode === 'replace') {
+    if (db.groups.length && !confirm('Se borrarán todos los datos actuales de este navegador y se sustituirán por los de la copia. ¿Continuar?')) return;
+    db = d; db.version = 1;
+  } else {
+    for (const g of d.groups) { if (db.groups.some(x => x.id === g.id)) g.id = uid(); db.groups.push(g); }
+  }
+  migrate(); ui.gid = (mode === 'replace' ? db.groups[0] : d.groups[0])?.id || null; ui.tab = 'alumnos';
+  pendingImport = null; save(); saveUI(); closeModal(); renderAll(); toast('Datos importados');
+}
+
+load();
+</script>
+</body>
+</html>
