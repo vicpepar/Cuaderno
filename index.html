@@ -31,6 +31,27 @@ button,input,select,textarea{font:inherit;color:inherit}
 .logo-box img{max-width:100%;max-height:90px;object-fit:contain}
 .logo-add{font-size:12px;font-weight:500;color:#8fb3f5}
 .print-head{display:none}
+.print-only{display:none}
+.login{position:fixed;inset:0;background:linear-gradient(160deg,#1e2633,#2c3a52);display:flex;align-items:center;justify-content:center;padding:20px;z-index:40}
+.login.hidden{display:none}
+.login-box{background:#fff;border-radius:16px;padding:30px 28px;width:100%;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.login-box h1{font-size:21px;margin:8px 0 2px}
+.login-box form{display:flex;flex-direction:column;gap:12px;text-align:left;margin-top:18px}
+.login-logo{max-width:160px;max-height:90px;object-fit:contain}
+.login-ico{font-size:44px}
+.login-err{color:var(--bad);font-size:13px;min-height:18px}
+.userbox{font-size:12.5px;color:#c9d1dd;padding:6px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.userbox small{color:#8995a8}
+.userbox button{margin-left:auto;background:none;border:1px solid #435069;color:#c9d1dd;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}
+.userbox button:hover{background:#344156}
+.pendbox{background:var(--bad-soft);border:1px solid #f1c4c4;color:#8f1d1d;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13.5px}
+.hrs{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.hrs input{width:58px;padding:4px 6px}
+.warnbox .btn{margin-left:4px}
+.warnbox{background:var(--warn-soft);color:var(--warn);border:1px solid #f3d49b;border-radius:10px;padding:10px 14px;margin-top:10px;font-weight:600;font-size:13.5px}
+input.g.rec{border-style:dashed;background:#fffdf5}
+.recmark{display:inline-block;background:var(--just-soft);color:var(--just);font-size:10px;font-weight:700;border-radius:4px;padding:0 4px;vertical-align:middle;cursor:help}
+.seg{flex-wrap:wrap}
 .modal-box.qp-box{max-width:400px}
 .qp{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .qp-top{display:flex;justify-content:space-between;width:100%;font-size:16px}
@@ -218,6 +239,7 @@ table.simple td.num,table.simple th.num{text-align:center}
 }
 @media print{
   #sidebar,.tabs,.toolbar,.noprint{display:none!important}
+  .print-only{display:block}
   .print-head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:14px}
   .print-head img{max-height:60px;max-width:180px;object-fit:contain}
   main{padding:0;overflow:visible}
@@ -229,6 +251,7 @@ table.simple td.num,table.simple th.num{text-align:center}
 </style>
 </head>
 <body>
+<div id="login" class="login hidden"></div>
 <div id="app">
   <aside id="sidebar"></aside>
   <main id="main"></main>
@@ -236,6 +259,8 @@ table.simple td.num,table.simple th.num{text-align:center}
 <div id="modal" class="modal hidden"><div id="modalBox" class="modal-box"></div></div>
 <div id="toast"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(this)">
+<!-- Usuarios autorizados (las contraseñas se guardan cifradas). Se rellena desde «Usuarios y contraseñas». -->
+<script id="appConfig" type="application/json">{"users":[]}</script>
 
 <script>
 /* =========================================================
@@ -274,6 +299,10 @@ async function idbGet(k) {
   const d = await idbOpen();
   return new Promise((res, rej) => { const t = d.transaction(STORE).objectStore(STORE).get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); });
 }
+async function idbDel(k) {
+  const d = await idbOpen();
+  return new Promise((res, rej) => { const tx = d.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+}
 async function idbSet(k, v) {
   const d = await idbOpen();
   return new Promise((res, rej) => { const tx = d.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
@@ -286,8 +315,8 @@ function save() {
 }
 async function flush() {
   try {
-    if (useLS) localStorage.setItem('cuadernoDB', JSON.stringify(db));
-    else await idbSet('db', db);
+    if (useLS) localStorage.setItem(lsKey(), JSON.stringify(db));
+    else await idbSet(dbKey(), db);
     pending = false;
     setStatus('Guardado ✓ ' + new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'}));
   } catch (e) {
@@ -299,13 +328,80 @@ function saveUI() { try { localStorage.setItem('cuadernoUI', JSON.stringify({gid
 function setStatus(t) { const el = $('#saveStatus'); if (el) el.textContent = t; }
 window.addEventListener('beforeunload', e => { if (pending) { flush(); e.preventDefault(); e.returnValue = ''; } });
 
+/* ---------- Usuarios y acceso ---------- */
+let CONFIG = {users: []};
+try { CONFIG = JSON.parse(document.getElementById('appConfig').textContent) || CONFIG; } catch (e) {}
+CONFIG.users = CONFIG.users || [];
+let currentUser = null;
+const findUser = u => CONFIG.users.find(x => x.user.toLowerCase() === String(u || '').trim().toLowerCase());
+const isAdmin = () => !CONFIG.users.length || findUser(currentUser)?.role === 'admin';
+// Cada usuario guarda sus datos por separado en el dispositivo
+const dbKey = () => currentUser ? 'db:' + currentUser.toLowerCase() : 'db';
+const lsKey = () => 'cuadernoDB' + (currentUser ? ':' + currentUser.toLowerCase() : '');
+async function hashPw(pw, salt) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256'}, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function showLogin(msg = '') {
+  const sc = CONFIG.school || {};
+  $('#app').style.display = 'none';
+  const el = $('#login'); el.classList.remove('hidden');
+  el.innerHTML = `<div class="login-box">
+    ${sc.logo ? `<img class="login-logo" src="${sc.logo}" alt="">` : '<div class="login-ico">📒</div>'}
+    <h1>${esc(sc.name || 'Cuaderno del profesor')}</h1>
+    <p class="muted">${sc.name ? 'Cuaderno del profesor · ' : ''}Introduce tu usuario y contraseña</p>
+    <form onsubmit="doLogin();return false">
+      <label class="lbl">Usuario<input id="lg_user" autocomplete="username" autocapitalize="none"></label>
+      <label class="lbl">Contraseña<input id="lg_pw" type="password" autocomplete="current-password"></label>
+      <div id="lg_err" class="login-err">${esc(msg)}</div>
+      <button class="btn primary" style="width:100%;padding:11px">Entrar</button>
+    </form>
+    <p class="small muted" style="margin-top:16px">¿No tienes usuario o has olvidado la contraseña? Pídeselo al administrador del cuaderno.</p>
+  </div>`;
+  setTimeout(() => $('#lg_user')?.focus(), 50);
+}
+async function doLogin() {
+  const u = findUser($('#lg_user').value), pw = $('#lg_pw').value;
+  const err = t => { $('#lg_err').textContent = t; };
+  if (!u || !pw) return err('Usuario o contraseña incorrectos');
+  err('Comprobando…');
+  if (await hashPw(pw, u.salt) !== u.hash) { $('#lg_pw').value = ''; return err('Usuario o contraseña incorrectos'); }
+  localStorage.setItem('cuadernoSession', u.user);
+  currentUser = u.user;
+  $('#login').classList.add('hidden'); $('#login').innerHTML = ''; $('#app').style.display = '';
+  await loadData();
+}
+async function logout() {
+  if (pending) await flush();
+  localStorage.removeItem('cuadernoSession');
+  location.reload();
+}
 async function load() {
+  if (CONFIG.users.length) {
+    const u = findUser(localStorage.getItem('cuadernoSession'));
+    if (!u) { showLogin(); return; }
+    currentUser = u.user;
+  }
+  await loadData();
+}
+async function loadData() {
   try {
-    const d = await idbGet('db');
+    let d = await idbGet(dbKey());
+    if (!d && currentUser) {
+      // Primera vez que se entra con usuario en este dispositivo: se recuperan los datos de antes de activar los usuarios
+      const legacy = await idbGet('db');
+      if (legacy) { d = legacy; await idbSet(dbKey(), legacy); await idbDel('db'); }
+    }
     if (d) db = d;
   } catch (e) {
     useLS = true;
-    try { const s = localStorage.getItem('cuadernoDB'); if (s) db = JSON.parse(s); } catch (e2) {}
+    try {
+      let s = localStorage.getItem(lsKey());
+      if (!s && currentUser && localStorage.getItem('cuadernoDB')) { s = localStorage.getItem('cuadernoDB'); localStorage.setItem(lsKey(), s); localStorage.removeItem('cuadernoDB'); }
+      if (s) db = JSON.parse(s);
+    } catch (e2) {}
   }
   migrate();
   try { Object.assign(ui, JSON.parse(localStorage.getItem('cuadernoUI') || '{}')); } catch (e) {}
@@ -317,36 +413,64 @@ async function load() {
 }
 
 /* ---------- Modelo ---------- */
+const PERIOD_NAMES = ['1ª Evaluación', '2ª Evaluación', '3ª Evaluación'];
+const LEVELS = {'1': 'Primer curso', '2': 'Segundo curso'};
+function periodsForLevel(level, old) {
+  const n = level === '2' ? 2 : 3;
+  return Array.from({length: n}, (_, i) => ({id: 'p' + (i + 1), name: old?.find(p => p.id === 'p' + (i + 1))?.name || PERIOD_NAMES[i]}));
+}
 function defaultSettings() {
   return {
     totalHours: 0, hoursPerSession: 1, absenceLimit: 15, latesPerAbsence: 0,
-    emptyAsZero: false, passGrade: 5, tpMinGrade: 0, raRequireAll: true,
-    periods: [{id: 'p1', name: '1ª Evaluación'}, {id: 'p2', name: '2ª Evaluación'}, {id: 'p3', name: '3ª Evaluación'}]
+    emptyAsZero: false, passGrade: 5, tpMinGrade: 0, raRequireAll: true, startDate: '', endDate: '',
+    recoveryCap: false, requireAllEvals: false,
+    periods: periodsForLevel('1')
   };
 }
 function newGroup(o) {
-  return {
+  const g = {
     id: uid(), name: o.name, module: o.module || '', course: o.course || '', year: o.year || '',
+    level: o.level || '1', finalMode: o.finalMode || 'media',
     mode: o.mode || 'tp', settings: defaultSettings(),
     students: [], attendance: {}, sessionHours: {},
     tp: {cats: [{id: uid(), name: 'Teoría', weight: 40}, {id: uid(), name: 'Prácticas', weight: 60}], items: []},
     ra: {ras: [], items: []},
-    grades: {}
+    grades: {}, recov: {}, schedule: [], noClass: {}, attHours: {}
   };
+  applyLevel(g);
+  return g;
+}
+// Ajusta las evaluaciones al curso: 1º → 3 evaluaciones, 2º → 2 evaluaciones (+ la final, que se calcula)
+function applyLevel(g) {
+  g.settings.periods = periodsForLevel(g.level, g.settings.periods);
+  const ids = g.settings.periods.map(p => p.id), last = ids[ids.length - 1];
+  [...g.tp.items, ...g.ra.items].forEach(it => { if (!ids.includes(it.period)) it.period = it.period ? last : 'p1'; });
+  for (const k in g.recov) if (!ids.includes(k)) delete g.recov[k];
 }
 function migrate() {
   db.groups = db.groups || [];
   for (const g of db.groups) {
     g.settings = Object.assign(defaultSettings(), g.settings || {});
     g.students = g.students || []; g.attendance = g.attendance || {}; g.sessionHours = g.sessionHours || {};
-    g.tp = g.tp || {cats: [], items: []}; g.ra = g.ra || {ras: [], items: []}; g.grades = g.grades || {};
+    g.tp = g.tp || {cats: [], items: []}; g.ra = g.ra || {ras: [], items: []}; g.grades = g.grades || {}; g.recov = g.recov || {};
     g.mode = g.mode || 'tp';
+    if (!g.level) {
+      // Datos de versiones anteriores: renombramos las evaluaciones a p1, p2, p3
+      const map = {}; (g.settings.periods || []).forEach((p, i) => map[p.id] = 'p' + Math.min(i + 1, 3));
+      [...g.tp.items, ...g.ra.items].forEach(it => { it.period = map[it.period] || ''; });
+      g.level = (g.settings.periods || []).length === 2 ? '2' : '1';
+    }
+    g.finalMode = g.finalMode || 'media';
+    g.schedule = g.schedule || []; g.noClass = g.noClass || {}; g.attHours = g.attHours || {};
+    applyLevel(g);
   }
 }
 const G = () => db.groups.find(g => g.id === ui.gid);
 const sortedStudents = g => [...g.students].sort((a, b) => ((a.surname || '') + ' ' + (a.name || '')).localeCompare((b.surname || '') + ' ' + (b.name || ''), 'es'));
 const fullName = s => (s.surname ? s.surname + ', ' : '') + (s.name || '');
-const periodName = (g, id) => g.settings.periods.find(p => p.id === id)?.name || '';
+const periodName = (g, id) => id === 'final' ? 'Evaluación final' : (g.settings.periods.find(p => p.id === id)?.name || '');
+const pIndex = (g, id) => g.settings.periods.findIndex(p => p.id === id);
+const lastPeriod = g => g.settings.periods[g.settings.periods.length - 1].id;
 
 /* ---------- Cálculos ---------- */
 function itemGrade(g, itemId, sid) {
@@ -364,12 +488,21 @@ function wavg(pairs) {
   return vals.reduce((a, p) => a + p.v * w(p), 0) / sw;
 }
 const itemW = it => (it.weight === '' || it.weight == null) ? 1 : it.weight;
+const passOf = g => num(g.settings.passGrade) || 5;
 
-function finalGrade(g, sid, period) {
-  const pass = num(g.settings.passGrade) || 5;
-  const inP = it => !period || it.period === period;
+// Actividades que cuentan para una evaluación.
+// Media de evaluaciones: solo las de esa evaluación. Evaluación continua: esa evaluación y todas las anteriores.
+function itemsFor(g, list, pid) {
+  if (!pid) return list;
+  const i = pIndex(g, pid);
+  if (g.finalMode === 'continua') return list.filter(it => { const k = pIndex(g, it.period); return k >= 0 && k <= i; });
+  return list.filter(it => it.period === pid);
+}
+// Nota calculada a partir de las actividades (pid vacío = todas las actividades del curso)
+function finalGrade(g, sid, pid) {
+  const pass = passOf(g);
   if (g.mode === 'ra') {
-    const items = g.ra.items.filter(inP);
+    const items = itemsFor(g, g.ra.items, pid);
     const crit = {}, parts = {};
     let failed = false;
     for (const ra of g.ra.ras) {
@@ -387,7 +520,7 @@ function finalGrade(g, sid, period) {
     if (final != null && g.settings.raRequireAll && failed && final >= pass) { final = pass - 1; capped = 'No ha superado todos los resultados de aprendizaje: la nota se limita a ' + (pass - 1); }
     return {final, parts, crit, capped};
   } else {
-    const items = g.tp.items.filter(inP);
+    const items = itemsFor(g, g.tp.items, pid);
     const parts = {};
     const min = num(g.settings.tpMinGrade);
     let failedMin = false;
@@ -402,9 +535,67 @@ function finalGrade(g, sid, period) {
     return {final, parts, crit: {}, capped};
   }
 }
+// Nota de una evaluación, teniendo en cuenta la recuperación (solo en el sistema de media de evaluaciones)
+function evalGrade(g, sid, pid) {
+  const r = finalGrade(g, sid, pid);
+  const raw = r.final, pass = passOf(g);
+  let rec = null, eff = raw, recovered = false;
+  if (g.finalMode === 'media') {
+    const v = g.recov[pid]?.[sid];
+    if (v !== '' && v != null) {
+      rec = +v;
+      const rv = g.settings.recoveryCap ? Math.min(rec, pass) : rec;
+      if (raw == null || rv > raw) { eff = rv; recovered = rec >= pass; }
+    }
+  }
+  return {...r, raw, rec, eff, recovered};
+}
+// Nota de la evaluación final del curso
+function courseFinal(g, sid) {
+  const pass = passOf(g);
+  const evals = {};
+  for (const p of g.settings.periods) evals[p.id] = evalGrade(g, sid, p.id);
+  if (g.finalMode === 'continua') {
+    // La final coincide con la última evaluación (que ya incluye todas las actividades del curso)
+    const e = evals[lastPeriod(g)];
+    return {final: e.eff, evals, capped: e.capped};
+  }
+  let final = wavg(g.settings.periods.map(p => ({v: evals[p.id].eff, w: 1})));
+  let capped = false;
+  const failedEval = g.settings.periods.some(p => evals[p.id].eff != null && evals[p.id].eff < pass);
+  if (final != null && g.settings.requireAllEvals && failedEval && final >= pass) { final = pass - 1; capped = 'Tiene alguna evaluación suspendida sin recuperar: la nota final se limita a ' + (pass - 1); }
+  return {final, evals, capped};
+}
 function gcls(g, v) { if (v == null) return ''; return v >= (num(g.settings.passGrade) || 5) ? 'pass' : 'fail'; }
 
-function sessionH(g, d) { const h = g.sessionHours[d]; return (h === '' || h == null) ? (num(g.settings.hoursPerSession) || 1) : num(h); }
+/* ---------- Horario semanal ---------- */
+const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const toMin = t => { const [h, m] = String(t || '').split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
+function slotHours(sl) { const a = toMin(sl.start), b = toMin(sl.end); return a != null && b != null && b > a ? (b - a) / 60 : 0; }
+const weekday = d => new Date(d + 'T12:00').getDay();
+const daySlots = (g, d) => (g.schedule || []).filter(sl => +sl.day === weekday(d)).sort((a, b) => toMin(a.start) - toMin(b.start));
+const dayHours = (g, d) => daySlots(g, d).reduce((a, sl) => a + slotHours(sl), 0);
+const hasSchedule = g => (g.schedule || []).some(sl => slotHours(sl) > 0);
+const isClassDay = (g, d) => dayHours(g, d) > 0 && !g.noClass?.[d];
+const weeklyHours = g => (g.schedule || []).reduce((a, sl) => a + slotHours(sl), 0);
+const defaultDayHours = (g, d) => dayHours(g, d) || num(g.settings.hoursPerSession) || 1;
+function addDays(d, n) { const t = new Date(d + 'T12:00'); t.setDate(t.getDate() + n); return dstr(t); }
+// Días de clase (según horario) entre dos fechas, sin contar los marcados como «no hubo clase»
+function classDaysBetween(g, from, to) { const out = []; if (!from || !to) return out; for (let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) if (isClassDay(g, d)) out.push(d); return out; }
+// Días de clase ya pasados en los que no se ha pasado lista
+function pendingDays(g) {
+  if (!hasSchedule(g)) return [];
+  const today = todayStr();
+  const reg = Object.keys(g.attendance).sort();
+  const from = g.settings.startDate || reg[0];
+  if (!from) return [];
+  const to = g.settings.endDate && g.settings.endDate < today ? g.settings.endDate : today;
+  return classDaysBetween(g, from, to).filter(d => !g.attendance[d]);
+}
+const fmtSlots = (g, d) => daySlots(g, d).filter(sl => slotHours(sl) > 0).map(sl => sl.start + '–' + sl.end).join(' y ');
+function sessionH(g, d) { const h = g.sessionHours[d]; return (h === '' || h == null) ? defaultDayHours(g, d) : num(h); }
+// Horas que ha faltado un alumno en una sesión (por defecto, la sesión entera)
+function missedH(g, d, sid) { const h = sessionH(g, d); const x = g.attHours?.[d]?.[sid]; return x == null ? h : Math.min(num(x), h); }
 function attStats(g, sid) {
   let P = 0, R = 0, A = 0, J = 0, hA = 0, hJ = 0, total = 0;
   for (const d in g.attendance) {
@@ -412,8 +603,8 @@ function attStats(g, sid) {
     const c = g.attendance[d][sid];
     if (c === 'P') P++;
     else if (c === 'R') R++;
-    else if (c === 'A') { A++; hA += h; }
-    else if (c === 'J') { J++; hJ += h; }
+    else if (c === 'A') { A++; hA += missedH(g, d, sid); }
+    else if (c === 'J') { J++; hJ += missedH(g, d, sid); }
   }
   const lpa = num(g.settings.latesPerAbsence);
   const extra = lpa > 0 ? Math.floor(R / lpa) * (num(g.settings.hoursPerSession) || 1) : 0;
@@ -474,6 +665,8 @@ function renderSidebar() {
       <button class="side-btn" onclick="exportBackup()">⬇ Hacer copia de seguridad</button>
       <button class="side-btn" onclick="$('#importFile').click()">⬆ Restaurar / importar copia</button>
       <div class="backup-info ${days == null || days > 7 ? 'warn' : ''}">${days == null ? '⚠ Aún no has hecho ninguna copia' : 'Última copia: ' + (days === 0 ? 'hoy' : days === 1 ? 'ayer' : 'hace ' + days + ' días')}</div>
+      ${isAdmin() ? `<button class="side-btn" onclick="openUsers()">🔐 Usuarios y contraseñas</button>` : ''}
+      ${currentUser ? `<div class="userbox">👤 <b>${esc(currentUser)}</b>${isAdmin() ? ' <small>(admin)</small>' : ''}<button onclick="logout()">Cerrar sesión</button></div>` : ''}
       <div id="saveStatus" class="save-status"></div>
     </div>`;
 }
@@ -482,10 +675,10 @@ function renderMain() {
   if (!g) { m.innerHTML = welcomeHTML(); return; }
   const sc = db.school || {};
   m.innerHTML = `
-    <div class="print-head">${sc.logo ? `<img src="${sc.logo}" alt="">` : ''}<div><b>${esc(sc.name || '')}</b><br>${esc(g.name)}${g.module ? ' · ' + esc(g.module) : ''}${g.year ? ' · ' + esc(g.year) : ''}<br><small>${new Date().toLocaleDateString('es-ES')}</small></div></div>
+    <div class="print-head">${sc.logo ? `<img src="${sc.logo}" alt="">` : ''}<div><b>${esc(sc.name || '')}</b><br>${esc(g.name)} (${esc(LEVELS[g.level])})${g.module ? ' · ' + esc(g.module) : ''}${g.year ? ' · ' + esc(g.year) : ''}<br><small>${new Date().toLocaleDateString('es-ES')}</small></div></div>
     <header class="noprint">
       <h1>${esc(g.name)}</h1>
-      <div class="sub">${[g.module, g.course, g.year].filter(Boolean).map(esc).join(' · ')}${(g.module || g.course || g.year) ? ' · ' : ''}<span class="pill">${g.mode === 'ra' ? 'Evaluación por resultados de aprendizaje' : 'Evaluación por teoría y prácticas'}</span></div>
+      <div class="sub">${[LEVELS[g.level], g.module, g.course, g.year].filter(Boolean).map(esc).join(' · ')} · <span class="pill">${g.mode === 'ra' ? 'Por resultados de aprendizaje' : 'Por teoría y prácticas'}</span> <span class="pill">${g.finalMode === 'media' ? 'Final: media de evaluaciones' : 'Final: evaluación continua'}</span></div>
     </header>
     <div class="tabs">${TABS.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
     <section id="view"></section>`;
@@ -511,6 +704,115 @@ function welcomeHTML() {
     <p class="note">🔒 Los datos se guardan solo en este navegador de este ordenador, no se envían a ningún sitio.<br>
     Haz copias de seguridad de vez en cuando (botón del menú lateral): si borras los datos del navegador o cambias de ordenador, la copia es la forma de recuperarlos.</p>
   </div>`;
+}
+
+/* ---------- Gestión de usuarios (solo administrador) ---------- */
+let tmpUsers = [];
+function openUsers() { tmpUsers = JSON.parse(JSON.stringify(CONFIG.users)); renderUsers(); }
+function renderUsers(msg = '') {
+  const first = !tmpUsers.length;
+  const changed = JSON.stringify(tmpUsers) !== JSON.stringify(CONFIG.users);
+  openModal(`<h2>🔐 Usuarios y contraseñas</h2>
+    <div class="help">Solo las personas que tengan un usuario de esta lista podrán abrir el cuaderno. Cada usuario ve únicamente sus propios grupos.
+      <br><b>Cómo funciona:</b> creas aquí los usuarios, descargas la app con el botón de abajo y sustituyes con ella el archivo <code>index.html</code> de GitHub (y tu copia del ordenador). Cada vez que añadas o quites a alguien, repite la descarga.</div>
+    ${tmpUsers.length ? `<table class="simple"><thead><tr><th>Usuario</th><th>Rol</th><th></th><th class="w-xs"></th></tr></thead><tbody>
+      ${tmpUsers.map((u, i) => `<tr><td><b>${esc(u.user)}</b></td><td>${u.role === 'admin' ? 'Administrador' : 'Profesor'}</td>
+        <td><button class="btn sm" onclick="resetPw(${i})">Cambiar contraseña</button></td>
+        <td><button class="x" title="Eliminar usuario" onclick="delUser(${i})">✕</button></td></tr>`).join('')}
+    </tbody></table>` : ''}
+    <h3>${first ? 'Primero crea tu usuario (serás el administrador)' : 'Añadir usuario'}</h3>
+    <div class="form2">
+      <label>Usuario<input id="nu_user" autocapitalize="none" placeholder="${first ? 'Ej.: tu nombre' : 'Ej.: maria.lopez'}"></label>
+      <label>Contraseña<input id="nu_pw" type="text" placeholder="Mínimo 6 caracteres"></label>
+      ${first ? '' : `<label>Rol<select id="nu_role"><option value="profesor">Profesor (solo usa el cuaderno)</option><option value="admin">Administrador (también gestiona usuarios)</option></select></label>`}
+    </div>
+    <div class="toolbar" style="margin-top:10px"><button class="btn primary" onclick="addUser()">+ Añadir usuario</button><span class="muted small" id="nu_msg">${esc(msg)}</span></div>
+    <h3>Pasar los usuarios a una versión nueva de la app</h3>
+    <div class="toolbar">
+      ${tmpUsers.length ? `<button class="btn" onclick="exportUsers()">💾 Guardar lista de usuarios</button>` : ''}
+      <label class="btn">📂 Cargar lista de usuarios<input type="file" accept=".json,application/json" hidden onchange="importUsers(this)"></label>
+    </div>
+    <p class="muted small" style="margin:0">Cuando recibas una versión nueva de la app, ábrela, entra aquí, pulsa «Cargar lista de usuarios» y elige el archivo que guardaste. Después descarga la app y súbela a GitHub. Así no tienes que volver a crear a nadie.</p>
+    <div class="mfoot" style="flex-wrap:wrap">
+      ${CONFIG.users.length ? `<button class="btn danger" onclick="if(confirm('¿Quitar la protección? Cualquiera que abra la app podrá usarla.')){tmpUsers=[];renderUsers()}">Quitar usuarios</button>` : ''}
+      <span class="sp"></span><button class="btn" onclick="closeModal()">Cerrar</button>
+      <button class="btn primary" ${changed ? '' : 'disabled'} onclick="downloadApp()">⬇ Descargar la app con estos usuarios</button>
+    </div>
+    ${changed ? '<p class="small" style="color:var(--warn);margin:8px 0 0">Hay cambios sin aplicar: descarga la app y sustituye con ella la que usáis.</p>' : ''}`, 'wide');
+}
+function exportUsers() {
+  download(`Usuarios cuaderno ${todayStr()}.json`, JSON.stringify({app: 'cuaderno-profesor-usuarios', version: 1, users: tmpUsers, school: db.school || CONFIG.school || {}}), 'application/json');
+  toast('Lista de usuarios guardada');
+}
+function importUsers(inp) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (d.app !== 'cuaderno-profesor-usuarios' || !Array.isArray(d.users) || d.users.some(u => !u.user || !u.salt || !u.hash)) throw 0;
+      tmpUsers = d.users.map(u => ({user: u.user, role: u.role === 'admin' ? 'admin' : 'profesor', salt: u.salt, hash: u.hash}));
+      if (d.school && (d.school.name || d.school.logo) && !(db.school?.name || db.school?.logo)) { db.school = d.school; save(); renderSidebar(); }
+      renderUsers(`Lista cargada: ${tmpUsers.length} usuario(s). Ahora pulsa «Descargar la app con estos usuarios».`);
+    } catch (e) { alert('Este archivo no es una lista de usuarios del cuaderno.'); }
+  };
+  r.readAsText(f);
+}
+const randSalt = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+let usersBusy = false;
+async function addUser() {
+  if (usersBusy) return;
+  const user = $('#nu_user').value.trim(), pw = $('#nu_pw').value;
+  const msg = t => { $('#nu_msg').textContent = t; };
+  if (!/^[\p{L}\p{N}._-]{2,30}$/u.test(user)) return msg('El usuario debe tener entre 2 y 30 letras o números, sin espacios (puede llevar . - _).');
+  if (tmpUsers.some(u => u.user.toLowerCase() === user.toLowerCase())) return msg('Ya existe un usuario con ese nombre.');
+  if (pw.length < 6) return msg('La contraseña debe tener al menos 6 caracteres.');
+  const role = tmpUsers.length ? ($('#nu_role')?.value || 'profesor') : 'admin';
+  const salt = randSalt();
+  usersBusy = true; msg('Guardando…');
+  let hash;
+  try { hash = await hashPw(pw, salt); } finally { usersBusy = false; }
+  tmpUsers.push({user, role, salt, hash});
+  renderUsers(`Usuario «${user}» añadido. Apunta su contraseña para dársela: no se puede volver a ver.`);
+}
+async function resetPw(i) {
+  const pw = prompt('Nueva contraseña para «' + tmpUsers[i].user + '» (mínimo 6 caracteres):');
+  if (pw == null) return;
+  if (pw.length < 6) { alert('La contraseña debe tener al menos 6 caracteres.'); return; }
+  tmpUsers[i].salt = randSalt(); tmpUsers[i].hash = await hashPw(pw, tmpUsers[i].salt);
+  renderUsers('Contraseña cambiada.');
+}
+function delUser(i) {
+  const u = tmpUsers[i];
+  if (u.role === 'admin' && tmpUsers.filter(x => x.role === 'admin').length === 1 && tmpUsers.length > 1) { alert('Tiene que quedar al menos un administrador.'); return; }
+  if (!confirm(`¿Eliminar el usuario «${u.user}»? Ya no podrá entrar en el cuaderno. (Sus datos no se borran de su dispositivo.)`)) return;
+  tmpUsers.splice(i, 1); renderUsers();
+}
+// Genera una copia de esta misma app con la lista de usuarios incluida
+function buildAppHTML(cfg) {
+  const c = document.documentElement.cloneNode(true);
+  c.querySelector('#sidebar').innerHTML = ''; c.querySelector('#main').innerHTML = '';
+  c.querySelector('#modalBox').innerHTML = ''; c.querySelector('#modal').className = 'modal hidden';
+  const t = c.querySelector('#toast'); t.className = ''; t.textContent = '';
+  const lg = c.querySelector('#login'); lg.innerHTML = ''; lg.className = 'login hidden';
+  c.querySelector('#app').removeAttribute('style');
+  c.querySelector('#appConfig').textContent = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  return '<!DOCTYPE html>\n' + c.outerHTML;
+}
+function downloadApp() {
+  if (tmpUsers.length && !tmpUsers.some(u => u.role === 'admin')) { alert('Tiene que haber al menos un administrador.'); return; }
+  const cfg = {users: tmpUsers, school: tmpUsers.length ? (db.school || CONFIG.school || {}) : {}};
+  download('index.html', buildAppHTML(cfg), 'text/html');
+  openModal(`<h2>✅ App descargada</h2>
+    <p>Se ha descargado un archivo <b>index.html</b> con ${tmpUsers.length ? `<b>${tmpUsers.length} usuario(s)</b>` : '<b>la protección desactivada</b>'}. Ahora:</p>
+    <ol>
+      <li><b>En GitHub:</b> entra en tu repositorio <i>cuaderno</i> → «Agregar archivo» → «Subir archivos», sube este <b>index.html</b> y pulsa «Confirmar cambios». Sustituirá al anterior.</li>
+      <li><b>En tu ordenador:</b> si usas también el archivo, sustitúyelo por este (mismo nombre y misma carpeta que el que usas ahora).</li>
+      ${tmpUsers.length ? `<li><b>Guarda también la lista de usuarios</b> en tu ordenador: la necesitarás cuando recibas una versión nueva de la app. <button class="btn sm" onclick="exportUsers()">💾 Guardar lista de usuarios</button></li>` : ''}
+      <li>Cuando se abra la nueva versión pedirá usuario y contraseña. Tus grupos actuales pasarán al primer usuario que entre en este dispositivo, así que <b>entra tú primero</b>.</li>
+    </ol>
+    <p class="small muted">Por precaución, haz antes una copia de seguridad.</p>
+    <div class="mfoot"><span class="sp"></span><button class="btn primary" onclick="closeModal()">Entendido</button></div>`);
 }
 
 /* ---------- Centro: nombre y logotipo ---------- */
@@ -566,19 +868,39 @@ function modeCards(name, sel) {
     </label>
   </div>`;
 }
+// Tarjetas de selección genéricas
+function radioCards(name, sel, opts, onchange = '') {
+  return `<div class="modes">${opts.map(o => `
+    <label class="mode ${sel === o.v ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('.mode').forEach(x=>x.classList.remove('on'));this.classList.add('on')">
+      <input type="radio" name="${name}" value="${o.v}" ${sel === o.v ? 'checked' : ''} onchange="${onchange}"><b>${o.t}</b><span>${o.d}</span>
+    </label>`).join('')}</div>`;
+}
+const LEVEL_OPTS = [
+  {v: '1', t: 'Primer curso', d: '3 evaluaciones + evaluación final.'},
+  {v: '2', t: 'Segundo curso', d: '2 evaluaciones + evaluación final.'}];
+const FINAL_OPTS = [
+  {v: 'media', t: 'Media de las evaluaciones', d: 'La nota final es la media de todas las evaluaciones. Las evaluaciones suspendidas se pueden recuperar y se usa la nota de la recuperación.'},
+  {v: 'continua', t: 'Evaluación continua', d: 'La nota final coincide con la de la última evaluación, que tiene en cuenta todo lo trabajado durante el curso.'}];
+const LEVEL2_WARN = '⚠ Al ser un curso de segundo, solo se tendrán 2 evaluaciones (1ª y 2ª) además de la evaluación final.';
+function levelWarnJS(boxId) { return `document.getElementById('${boxId}').style.display=this.value==='2'?'block':'none'`; }
 function openNewGroup() {
   openModal(`<h2>Nuevo grupo</h2>
     <div class="form2">
-      <label class="full">Nombre del grupo *<input id="ng_name" placeholder="Ej.: 1º SMR A"></label>
+      <label class="full">Nombre del grupo *<input id="ng_name" placeholder="Ej.: SMR A"></label>
       <label class="full">Módulo<input id="ng_module" placeholder="Ej.: Redes locales"></label>
-      <label>Curso / ciclo<input id="ng_course" placeholder="Ej.: 1º CFGM SMR"></label>
+      <label>Ciclo formativo<input id="ng_course" placeholder="Ej.: CFGM Sistemas Microinformáticos y Redes"></label>
       <label>Año académico<input id="ng_year" placeholder="Ej.: 2026-2027"></label>
     </div>
-    <h3>¿Cómo vas a evaluar este grupo?</h3>
+    <h3>¿De qué curso es el grupo?</h3>
+    ${radioCards('ng_level', '1', LEVEL_OPTS, levelWarnJS('ng_warn'))}
+    <div id="ng_warn" class="warnbox" style="display:none">${LEVEL2_WARN}</div>
+    <h3>¿Cómo se calcula la nota de la evaluación final?</h3>
+    ${radioCards('ng_final', 'media', FINAL_OPTS)}
+    <h3>¿Cómo vas a calificar las actividades?</h3>
     ${modeCards('ng_mode', 'tp')}
     ${db.groups.length ? `<label class="lbl" style="margin-top:14px">Copiar criterios de evaluación y ajustes de otro grupo (opcional)
       <select id="ng_copy"><option value="">— No copiar —</option>${db.groups.map(g => `<option value="${g.id}">${esc(g.name)}${g.module ? ' · ' + esc(g.module) : ''}</option>`).join('')}</select></label>` : ''}
-    <div class="mfoot"><span class="sp"></span><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="createGroup()">Crear grupo</button></div>`);
+    <div class="mfoot"><span class="sp"></span><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="createGroup()">Crear grupo</button></div>`, 'wide');
 }
 function cloneStructure(src, dst) {
   const c = JSON.parse(JSON.stringify(src));
@@ -587,11 +909,12 @@ function cloneStructure(src, dst) {
 function createGroup() {
   const name = $('#ng_name').value.trim();
   if (!name) { toast('Ponle un nombre al grupo'); $('#ng_name').focus(); return; }
+  const val = n => document.querySelector(`input[name=${n}]:checked`)?.value;
   const g = newGroup({name, module: $('#ng_module').value.trim(), course: $('#ng_course').value.trim(), year: $('#ng_year').value.trim(),
-    mode: document.querySelector('input[name=ng_mode]:checked')?.value || 'tp'});
+    mode: val('ng_mode') || 'tp', level: val('ng_level') || '1', finalMode: val('ng_final') || 'media'});
   const cp = $('#ng_copy')?.value;
-  if (cp) { const src = db.groups.find(x => x.id === cp); if (src) cloneStructure(src, g); }
-  db.groups.push(g); ui.gid = g.id; ui.tab = 'alumnos';
+  if (cp) { const src = db.groups.find(x => x.id === cp); if (src) { cloneStructure(src, g); g.mode = val('ng_mode') || g.mode; applyLevel(g); } }
+  db.groups.push(g); ui.gid = g.id; ui.tab = 'alumnos'; ui.period = '';
   save(); saveUI(); closeModal(); renderAll();
   toast('Grupo creado');
 }
@@ -608,7 +931,7 @@ function viewStudents(g, v) {
       <span class="sp"></span><span class="muted">${list.length} alumnos</span>
     </div>
     ${list.length ? `<div class="cards">${list.map(s => {
-      const a = attStats(g, s.id); const f = finalGrade(g, s.id, '');
+      const a = attStats(g, s.id); const f = courseFinal(g, s.id);
       return `<div class="card" data-n="${esc(fullName(s).toLowerCase())}" onclick="editStudent('${s.id}')">
         ${avatar(s, 'lg')}<div class="cname">${esc(fullName(s))}</div>
         <div class="cmeta">${absBadge(g, a)}<span class="gr ${gcls(g, f.final)}" title="Nota final actual">${fmt(f.final)}</span></div>
@@ -627,21 +950,27 @@ function editStudent(id) {
   tmpPhoto = s.photo || null;
   let summary = '';
   if (id) {
-    const a = attStats(g, id); const f = finalGrade(g, id, '');
+    const a = attStats(g, id); const cf = courseFinal(g, id);
+    // Desglose: en evaluación continua, el de la última evaluación; en media, con todas las actividades del curso
+    const f = finalGrade(g, id, g.finalMode === 'continua' ? lastPeriod(g) : '');
+    const evalRows = g.settings.periods.map(p => { const e = cf.evals[p.id];
+      return `<tr><td>${esc(p.name)}</td><td class="num v ${gcls(g, e.raw)}">${fmt(e.raw)}</td><td class="num">${e.rec != null ? fmt(e.rec) : '<span class="muted">—</span>'}</td><td class="num v ${gcls(g, e.eff)}"><b>${fmt(e.eff)}</b></td></tr>`; }).join('');
     const partRows = g.mode === 'ra'
       ? g.ra.ras.map(ra => `<tr><td><b>${esc(ra.code)}</b> ${esc(ra.name)}</td><td class="num">${fmtN(num(ra.weight))} %</td><td class="num v ${gcls(g, f.parts[ra.id])}"><b>${fmt(f.parts[ra.id])}</b></td></tr>
           ${ra.criteria.map(c => `<tr class="small"><td style="padding-left:24px">${esc(c.code)}) ${esc(c.desc)}</td><td class="num muted">${fmtN(num(c.weight))} %</td><td class="num v ${gcls(g, f.crit[c.id])}">${fmt(f.crit[c.id])}</td></tr>`).join('')}`).join('')
       : g.tp.cats.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${fmtN(num(c.weight))} %</td><td class="num v ${gcls(g, f.parts[c.id])}"><b>${fmt(f.parts[c.id])}</b></td></tr>`).join('');
     summary = `<h3>Resumen</h3>
       <div class="kv">
-        <div><b class="v ${gcls(g, f.final)}">${fmt(f.final)}</b><span>Nota final actual${f.capped ? ' ⚠' : ''}</span></div>
+        <div><b class="v ${gcls(g, cf.final)}">${fmt(cf.final)}</b><span>Evaluación final${cf.capped ? ' ⚠' : ''}</span></div>
         <div><b>${a.A}</b><span>Faltas sin justificar</span></div>
         <div><b>${a.J}</b><span>Faltas justificadas</span></div>
         <div><b>${a.R}</b><span>Retrasos</span></div>
         <div><b class="${a.level === 'bad' ? 'v fail' : ''}">${fmt(a.pct, 1)} %</b><span>Porcentaje de faltas</span></div>
       </div>
-      ${f.capped ? `<p class="small cap">⚠ ${esc(f.capped)}</p>` : ''}
-      ${partRows ? `<table class="simple" style="margin-top:12px"><thead><tr><th>${g.mode === 'ra' ? 'Resultado de aprendizaje / criterio' : 'Apartado'}</th><th class="num">Peso</th><th class="num">Nota</th></tr></thead><tbody>${partRows}</tbody></table>` : ''}`;
+      ${cf.capped ? `<p class="small cap">⚠ ${esc(cf.capped)}</p>` : ''}
+      <table class="simple" style="margin-top:12px"><thead><tr><th>Evaluación</th><th class="num">Nota</th><th class="num">${g.finalMode === 'media' ? 'Recuperación' : ''}</th><th class="num">Definitiva</th></tr></thead><tbody>${evalRows}
+        <tr><td><b>Evaluación final</b><div class="small muted">${g.finalMode === 'media' ? 'Media de las evaluaciones' : 'Evaluación continua: coincide con la ' + esc(periodName(g, lastPeriod(g)))}</div></td><td></td><td></td><td class="num v ${gcls(g, cf.final)}"><b>${fmt(cf.final)}</b></td></tr></tbody></table>
+      ${partRows ? `<table class="simple" style="margin-top:12px"><thead><tr><th>${g.mode === 'ra' ? 'Resultado de aprendizaje / criterio' : 'Apartado'} <span class="muted" style="text-transform:none;font-weight:400">(${g.finalMode === 'continua' ? 'acumulado del curso' : 'con todas las actividades del curso'})</span></th><th class="num">Peso</th><th class="num">Nota</th></tr></thead><tbody>${partRows}</tbody></table>` : ''}`;
   }
   openModal(`<h2>${id ? 'Ficha del alumno' : 'Nuevo alumno'}</h2>
     <div class="ficha">
@@ -789,28 +1118,40 @@ function viewAttendance(g, v) {
   const cnt = {P: 0, R: 0, A: 0, J: 0}; let unmarked = 0;
   list.forEach(s => day[s.id] ? cnt[day[s.id]]++ : unmarked++);
   const dates = Object.keys(g.attendance).sort().reverse();
+  const sched = hasSchedule(g);
+  const H = g.attendance[d] ? sessionH(g, d) : defaultDayHours(g, d);
+  const pend = pendingDays(g).reverse();
+  let notice = '';
+  if (!sched) notice = `<div class="help">🗓 <b>Configura el horario de este grupo</b> (qué días y de qué hora a qué hora tienes clase) para que la app sepa cuántas horas cuenta cada falta, te lleve directamente a tus días de clase y te avise de los días en que te falta pasar lista. <a href="#" onclick="setTab('ajustes');return false">Configurar horario</a></div>`;
+  else if (g.noClass[d]) notice = `<div class="warnbox">Has marcado este día como <b>sin clase</b> (festivo, excursión…). <button class="btn sm" onclick="toggleNoClass()">Deshacer</button></div>`;
+  else if (!dayHours(g, d)) notice = `<div class="warnbox">Según tu horario, los ${DAYS[weekday(d)].toLowerCase()} no tienes clase con este grupo. <button class="btn sm" onclick="jumpClass(-1)">◀ Clase anterior</button> <button class="btn sm" onclick="jumpClass(1)">Clase siguiente ▶</button><br><span class="small" style="font-weight:400">Si aun así quieres pasar lista (por ejemplo, una clase recuperada), puedes hacerlo abajo.</span></div>`;
   v.innerHTML = `
     <div class="toolbar">${seg}<span class="sp"></span>
-      <div class="date-nav"><button class="btn sm" onclick="shiftDay(-1)" title="Día anterior">◀</button>
+      <div class="date-nav"><button class="btn sm" onclick="jumpClass(-1)" title="${sched ? 'Clase anterior' : 'Día anterior'}">◀</button>
       <input type="date" value="${d}" onchange="ui.attDate=this.value||todayStr();rerender()">
-      <button class="btn sm" onclick="shiftDay(1)" title="Día siguiente">▶</button>
+      <button class="btn sm" onclick="jumpClass(1)" title="${sched ? 'Clase siguiente' : 'Día siguiente'}">▶</button>
       <button class="btn sm" onclick="ui.attDate=todayStr();rerender()">Hoy</button></div>
     </div>
+    ${notice}
+    ${pend.length ? `<div class="pendbox"><b>⚠ Te falta pasar lista ${pend.length === 1 ? 'un día' : pend.length + ' días'} de clase:</b> <div class="chips" style="margin-top:6px">${pend.slice(0, 20).map(x => `<span class="chip ${x === d ? 'on' : ''}" onclick="ui.attDate='${x}';rerender()">${fmtDate(x)}</span>`).join('')}${pend.length > 20 ? '<span class="muted small">…</span>' : ''}</div></div>` : ''}
     <div class="panel">
       <div class="toolbar" style="margin-bottom:10px">
-        <b>${(s => s.charAt(0).toUpperCase() + s.slice(1))(fmtDateLong(d))}</b><span class="sp"></span>
+        <div><b>${(s => s.charAt(0).toUpperCase() + s.slice(1))(fmtDateLong(d))}</b>${dayHours(g, d) ? `<div class="small muted">🕗 ${fmtSlots(g, d)} · ${fmtN(dayHours(g, d))} h</div>` : ''}</div><span class="sp"></span>
         <label class="small muted" style="display:flex;align-items:center;gap:6px">Horas de esta sesión
-          <input type="number" min="0" step="0.5" style="width:70px" value="${g.attendance[d] ? sessionH(g, d) : num(g.settings.hoursPerSession) || 1}" onchange="setSessionH(this.value)"></label>
+          <input type="number" min="0" step="0.5" style="width:70px" value="${H}" onchange="setSessionH(this.value)"></label>
         <button class="btn sm" onclick="markAllPresent()">✓ Marcar el resto como presentes</button>
+        ${sched && !g.attendance[d] && !g.noClass[d] && dayHours(g, d) ? `<button class="btn sm ghost" onclick="toggleNoClass()">No hubo clase (festivo…)</button>` : ''}
         ${g.attendance[d] ? `<button class="btn sm danger" onclick="clearDay()">Borrar este día</button>` : ''}
       </div>
       <div class="daystats">
         <span>✅ Presentes <b>${cnt.P}</b></span><span>⏰ Retrasos <b>${cnt.R}</b></span><span>❌ Faltas <b>${cnt.A}</b></span><span>📄 Justificadas <b>${cnt.J}</b></span>${unmarked ? `<span class="muted">Sin marcar <b>${unmarked}</b></span>` : ''}
       </div>
-      <div class="att-list">${list.map(s => `
-        <div class="att-row">${avatar(s)}<div class="att-name" onclick="editStudent('${s.id}')">${esc(fullName(s))}</div>
-          <div class="att-btns">${ATT.map(([c, l]) => `<button class="ab ${c} ${day[s.id] === c ? 'on' : ''}" onclick="setAtt('${s.id}','${c}')">${l}</button>`).join('')}</div>
-        </div>`).join('')}
+      <div class="att-list">${list.map(s => {
+        const c = day[s.id]; const partial = (c === 'A' || c === 'J') && H > 1;
+        return `<div class="att-row">${avatar(s)}<div class="att-name" onclick="editStudent('${s.id}')">${esc(fullName(s))}</div>
+          ${partial ? `<label class="hrs" title="Horas que ha faltado en esta sesión">faltó <input type="number" min="0.5" max="${H}" step="0.5" value="${missedH(g, d, s.id)}" onchange="setMissed('${s.id}',this.value)"> de ${fmtN(H)} h</label>` : ''}
+          <div class="att-btns">${ATT.map(([k, l]) => `<button class="ab ${k} ${c === k ? 'on' : ''}" onclick="setAtt('${s.id}','${k}')">${l}</button>`).join('')}</div>
+        </div>`; }).join('')}
       </div>
     </div>
     ${dates.length ? `<h3>Días registrados (${dates.length})</h3><div class="chips">${dates.map(x => {
@@ -818,16 +1159,33 @@ function viewAttendance(g, v) {
       return `<span class="chip ${x === d ? 'on' : ''}" onclick="ui.attDate='${x}';rerender()">${fmtDate(x)}${a ? `<span class="cnt">${a}✕</span>` : ''}</span>`;
     }).join('')}</div>` : ''}`;
 }
-function shiftDay(n) { const t = new Date(ui.attDate + 'T12:00'); t.setDate(t.getDate() + n); ui.attDate = dstr(t); rerender(); }
-function ensureDay(g, d) { if (!g.attendance[d]) { g.attendance[d] = {}; if (g.sessionHours[d] == null) g.sessionHours[d] = num(g.settings.hoursPerSession) || 1; } return g.attendance[d]; }
+function shiftDay(n) { ui.attDate = addDays(ui.attDate, n); rerender(); }
+// Con horario, las flechas saltan de un día de clase al siguiente
+function jumpClass(n) {
+  const g = G();
+  if (!hasSchedule(g)) return shiftDay(n);
+  let d = ui.attDate;
+  for (let i = 0; i < 21; i++) { d = addDays(d, n); if (dayHours(g, d) > 0) { ui.attDate = d; return rerender(); } }
+  shiftDay(n);
+}
+function ensureDay(g, d) { if (!g.attendance[d]) { g.attendance[d] = {}; if (g.sessionHours[d] == null) g.sessionHours[d] = defaultDayHours(g, d); delete g.noClass[d]; } return g.attendance[d]; }
 function setAtt(sid, c) {
   const g = G(); const day = ensureDay(g, ui.attDate);
   if (day[sid] === c) delete day[sid]; else day[sid] = c;
+  if (day[sid] !== 'A' && day[sid] !== 'J' && g.attHours[ui.attDate]) delete g.attHours[ui.attDate][sid];
   save(); rerender();
 }
+function setMissed(sid, v) {
+  const g = G(); const d = ui.attDate; const H = sessionH(g, d);
+  const n = Math.max(0, Math.min(num(v), H));
+  (g.attHours[d] ||= {});
+  if (n >= H || n <= 0) delete g.attHours[d][sid]; else g.attHours[d][sid] = n;
+  save(); rerender();
+}
+function toggleNoClass() { const g = G(); const d = ui.attDate; if (g.noClass[d]) delete g.noClass[d]; else g.noClass[d] = true; save(); rerender(); }
 function markAllPresent() { const g = G(); const day = ensureDay(g, ui.attDate); g.students.forEach(s => { if (!day[s.id]) day[s.id] = 'P'; }); save(); rerender(); }
-function setSessionH(v) { const g = G(); ensureDay(g, ui.attDate); g.sessionHours[ui.attDate] = num(v); save(); }
-function clearDay() { if (!confirm('¿Borrar todo lo registrado el ' + fmtDateLong(ui.attDate) + '?')) return; const g = G(); delete g.attendance[ui.attDate]; delete g.sessionHours[ui.attDate]; save(); rerender(); }
+function setSessionH(v) { const g = G(); ensureDay(g, ui.attDate); g.sessionHours[ui.attDate] = num(v); save(); rerender(); }
+function clearDay() { if (!confirm('¿Borrar todo lo registrado el ' + fmtDateLong(ui.attDate) + '?')) return; const g = G(); delete g.attendance[ui.attDate]; delete g.sessionHours[ui.attDate]; delete g.attHours[ui.attDate]; save(); rerender(); }
 function viewAttSummary(g, v, seg, list) {
   const s0 = g.settings; const anyDay = Object.keys(g.attendance).length;
   v.innerHTML = `
@@ -854,46 +1212,78 @@ function exportAttCSV() {
 }
 
 /* ---------- Notas ---------- */
-function periodSelect(g) {
-  return `<select style="width:auto" onchange="ui.period=this.value;rerender()"><option value="">Todo el curso</option>${g.settings.periods.map(p => `<option value="${p.id}" ${ui.period === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+function curPeriod(g) {
+  if (ui.period === 'final' || pIndex(g, ui.period) >= 0) return ui.period;
+  // Por defecto: la última evaluación que ya tiene actividades
+  const items = g.mode === 'ra' ? g.ra.items : g.tp.items;
+  const withItems = g.settings.periods.filter(p => items.some(it => it.period === p.id));
+  return (withItems[withItems.length - 1] || g.settings.periods[0]).id;
 }
+function periodTabs(g, cur) {
+  return `<div class="seg">${g.settings.periods.map(p => `<button class="${cur === p.id ? 'on' : ''}" onclick="ui.period='${p.id}';rerender()">${esc(p.name)}</button>`).join('')}<button class="${cur === 'final' ? 'on' : ''}" onclick="ui.period='final';rerender()">🏁 Evaluación final</button></div>`;
+}
+const markCap = c => c ? ` <span class="cap" title="${esc(c)}">⚠</span>` : '';
+const recMark = e => e.recovered ? ` <span class="recmark" title="Recuperada (nota original ${fmt(e.raw)})">R</span>` : (e.rec != null && e.eff !== e.raw ? ` <span class="recmark" title="Nota de recuperación aplicada">R</span>` : '');
 function viewGrades(g, v) {
   const list = sortedStudents(g);
   const isRA = g.mode === 'ra';
+  const isMedia = g.finalMode === 'media';
   const allItems = isRA ? g.ra.items : g.tp.items;
-  const items = allItems.filter(it => !ui.period || it.period === ui.period);
+  const cur = curPeriod(g);
   const toolbar = `<div class="toolbar">
-      <label class="muted small" style="display:flex;gap:6px;align-items:center">Ver: ${periodSelect(g)}</label>
+      ${periodTabs(g, cur)}
       <span class="sp"></span>
-      <button class="btn" onclick="setTab('evaluacion')">⚖️ ${allItems.length ? 'Añadir actividades / cambiar pesos' : 'Configurar criterios'}</button>
-      <button class="btn" onclick="exportGradesCSV()">⬇ Exportar a Excel</button><button class="btn" onclick="print()">🖨 Imprimir</button>
+      <button class="btn" onclick="setTab('evaluacion')">⚖️ ${allItems.length ? 'Actividades y pesos' : 'Configurar criterios'}</button>
+      <button class="btn" onclick="exportGradesCSV()">⬇ Excel</button><button class="btn" onclick="print()">🖨 Imprimir</button>
     </div>`;
   if (!list.length) { v.innerHTML = toolbar + '<div class="empty">Añade primero alumnos al grupo.</div>'; return; }
   if (isRA && !g.ra.ras.length) { v.innerHTML = toolbar + `<div class="empty">Aún no has definido los resultados de aprendizaje.<br><br><button class="btn primary" onclick="setTab('evaluacion')">Definir RA y criterios</button></div>`; return; }
   if (!allItems.length) { v.innerHTML = toolbar + `<div class="empty">Aún no hay actividades, exámenes ni prácticas para poner nota.<br><br><button class="btn primary" onclick="setTab('evaluacion')">Crear actividades</button></div>`; return; }
 
-  const inp = (it, s) => { const val = g.grades[it.id]?.[s.id]; const has = !(val === '' || val == null);
-    return `<td><input class="g ${has ? gcls(g, +val) : ''}" inputmode="decimal" data-i="${it.id}" data-s="${s.id}" value="${has ? fmtN(+val) : ''}" onchange="onGrade(this)" onkeydown="gradeKey(event,this)"></td>`; };
-  const cell = (k, val, cls = '') => `<td class="${cls}" data-k="${k}"><span class="v ${gcls(g, val)}">${fmt(val)}</span></td>`;
-  const finalCell = f => `<td class="final" data-k="final"><span class="v ${gcls(g, f.final)}">${fmt(f.final)}</span>${f.capped ? ` <span class="cap" title="${esc(f.capped)}">⚠</span>` : ''}</td>`;
-  const itemHead = it => `<th class="it" title="${esc(it.name)}">${esc(it.name)}<small>${it.date ? fmtDate(it.date) + ' · ' : ''}peso ${fmtN(num(itemW(it)))}${isRA ? '<br>' + critCodes(g, it) : ''}</small></th>`;
-  let head, rows;
-  if (!isRA) {
-    const byCat = g.tp.cats.map(c => ({c, its: items.filter(it => it.catId === c.id)}));
-    head = `<tr><th class="stick" rowspan="2">Alumno</th>${byCat.map(({c, its}) => `<th class="cat" colspan="${its.length + 1}">${esc(c.name)} · ${fmtN(num(c.weight))} %</th>`).join('')}<th class="final" rowspan="2">Nota final</th></tr>
-      <tr>${byCat.map(({its}) => its.map(itemHead).join('') + `<th class="avg">Media</th>`).join('')}</tr>`;
-    rows = list.map(s => { const f = finalGrade(g, s.id, ui.period);
-      return `<tr data-sid="${s.id}"><td class="stick"><div class="sname" onclick="editStudent('${s.id}')">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>
-        ${byCat.map(({c, its}) => its.map(it => inp(it, s)).join('') + cell('p_' + c.id, f.parts[c.id], 'avg')).join('')}${finalCell(f)}</tr>`; }).join('');
+  const gInp = (attr, key, val, sid, extra = '') => { const has = !(val === '' || val == null);
+    return `<input class="g ${extra} ${has ? gcls(g, +val) : ''}" inputmode="decimal" ${attr}="${key}" data-s="${sid}" value="${has ? fmtN(+val) : ''}" onchange="onGrade(this)" onkeydown="gradeKey(event,this)">`; };
+  const nameCell = s => `<td class="stick"><div class="sname" onclick="editStudent('${s.id}')">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>`;
+  const vspan = val => `<span class="v ${gcls(g, val)}">${fmt(val)}</span>`;
+  let head, rows, help;
+
+  if (cur === 'final') {
+    const P = g.settings.periods;
+    head = `<tr><th class="stick" rowspan="2">Alumno</th>${P.map(p => `<th class="cat" colspan="${isMedia ? 2 : 1}">${esc(p.name)}</th>`).join('')}<th class="final" rowspan="2">Evaluación final</th></tr>
+      <tr>${P.map(() => isMedia ? '<th class="avg">Nota</th><th class="it">Recuperación</th>' : '<th class="avg">Nota</th>').join('')}</tr>`;
+    rows = list.map(s => { const cf = courseFinal(g, s.id);
+      return `<tr data-sid="${s.id}">${nameCell(s)}${P.map(p => { const e = cf.evals[p.id];
+        return `<td class="avg" data-k="e_${p.id}">${vspan(e.eff)}${recMark(e)}</td>` + (isMedia ? `<td>${gInp('data-r', p.id, g.recov[p.id]?.[s.id], s.id, 'rec')}</td>` : ''); }).join('')}
+        <td class="final" data-k="final">${vspan(cf.final)}${markCap(cf.capped)}</td></tr>`; }).join('');
+    help = isMedia
+      ? `<b>Evaluación final = media de ${P.length === 2 ? 'las 2 evaluaciones' : 'las 3 evaluaciones'}.</b> Si un alumno suspende una evaluación, escribe la nota del examen o trabajo de recuperación en su columna «Recuperación»: se usará en lugar de la original (solo si es mayor)${g.settings.recoveryCap ? ', con un máximo de ' + fmtN(passOf(g)) : ''}. Las evaluaciones recuperadas se marcan con <span class="recmark">R</span>.`
+      : `<b>Evaluación continua:</b> la nota de la evaluación final coincide con la de la ${esc(periodName(g, lastPeriod(g)))}, que incluye todas las actividades del curso. Cada evaluación tiene en cuenta también las actividades de las evaluaciones anteriores.`;
   } else {
-    head = `<tr><th class="stick" rowspan="2">Alumno</th>${items.length ? `<th class="cat" colspan="${items.length}">Actividades</th>` : ''}<th class="ra" colspan="${g.ra.ras.length}">Resultados de aprendizaje</th><th class="final" rowspan="2">Nota final</th></tr>
-      <tr>${items.map(itemHead).join('')}${g.ra.ras.map(ra => `<th class="avg" title="${esc(ra.name)}">${esc(ra.code)}<small style="display:block;font-weight:400;color:var(--muted)">${fmtN(num(ra.weight))} %</small></th>`).join('')}</tr>`;
-    rows = list.map(s => { const f = finalGrade(g, s.id, ui.period);
-      return `<tr data-sid="${s.id}"><td class="stick"><div class="sname" onclick="editStudent('${s.id}')" title="Ver desglose por criterios">${avatar(s, 'sm')}<span>${esc(fullName(s))}</span></div></td>
-        ${items.map(it => inp(it, s)).join('')}${g.ra.ras.map(ra => cell('p_' + ra.id, f.parts[ra.id], 'avg')).join('')}${finalCell(f)}</tr>`; }).join('');
+    const items = allItems.filter(it => it.period === cur);
+    const pname = esc(periodName(g, cur));
+    const itemHead = it => `<th class="it" title="${esc(it.name)}">${esc(it.name)}<small>${it.date ? fmtDate(it.date) + ' · ' : ''}peso ${fmtN(num(itemW(it)))}${isRA ? '<br>' + critCodes(g, it) : ''}</small></th>`;
+    const inp = (it, s) => `<td>${gInp('data-i', it.id, g.grades[it.id]?.[s.id], s.id)}</td>`;
+    const tailHead = `<th class="final" rowspan="2">Nota ${pname}</th>${isMedia ? '<th class="it" rowspan="2">Recuperación</th><th class="final" rowspan="2">Definitiva</th>' : ''}`;
+    const tailCells = (s, e) => `<td class="final" data-k="ev">${vspan(e.raw)}${markCap(e.capped)}</td>` +
+      (isMedia ? `<td>${gInp('data-r', cur, g.recov[cur]?.[s.id], s.id, 'rec')}</td><td class="final" data-k="def">${vspan(e.eff)}${recMark(e)}</td>` : '');
+    const acc = g.finalMode === 'continua' && pIndex(g, cur) > 0 ? ' (acum.)' : '';
+    if (!isRA) {
+      const byCat = g.tp.cats.map(c => ({c, its: items.filter(it => it.catId === c.id)}));
+      head = `<tr><th class="stick" rowspan="2">Alumno</th>${byCat.map(({c, its}) => `<th class="cat" colspan="${its.length + 1}">${esc(c.name)} · ${fmtN(num(c.weight))} %</th>`).join('')}${tailHead}</tr>
+        <tr>${byCat.map(({its}) => its.map(itemHead).join('') + `<th class="avg">Media${acc}</th>`).join('')}</tr>`;
+      rows = list.map(s => { const e = evalGrade(g, s.id, cur);
+        return `<tr data-sid="${s.id}">${nameCell(s)}${byCat.map(({c, its}) => its.map(it => inp(it, s)).join('') + `<td class="avg" data-k="p_${c.id}">${vspan(e.parts[c.id])}</td>`).join('')}${tailCells(s, e)}</tr>`; }).join('');
+    } else {
+      head = `<tr><th class="stick" rowspan="2">Alumno</th>${items.length ? `<th class="cat" colspan="${items.length}">Actividades de la ${pname}</th>` : ''}<th class="ra" colspan="${g.ra.ras.length}">Resultados de aprendizaje${acc}</th>${tailHead}</tr>
+        <tr>${items.map(itemHead).join('')}${g.ra.ras.map(ra => `<th class="avg" title="${esc(ra.name)}">${esc(ra.code)}<small style="display:block;font-weight:400;color:var(--muted)">${fmtN(num(ra.weight))} %</small></th>`).join('')}</tr>`;
+      rows = list.map(s => { const e = evalGrade(g, s.id, cur);
+        return `<tr data-sid="${s.id}">${nameCell(s)}${items.map(it => inp(it, s)).join('')}${g.ra.ras.map(ra => `<td class="avg" data-k="p_${ra.id}">${vspan(e.parts[ra.id])}</td>`).join('')}${tailCells(s, e)}</tr>`; }).join('');
+    }
+    help = `${!items.length ? `<b>⚠ Todavía no hay actividades en la ${pname}.</b> <a href="#" onclick="setTab('evaluacion');return false">Créalas en Criterios de evaluación</a>.<br>` : ''}
+      Escribe las notas de 0 a 10 (puedes usar coma) y pulsa <b>Intro</b> para bajar al siguiente alumno. Las casillas vacías no cuentan${g.settings.emptyAsZero ? ' <b>(ahora están configuradas para contar como 0)</b>' : ''}.
+      ${g.finalMode === 'continua' ? (pIndex(g, cur) > 0 ? ' <b>Evaluación continua:</b> la nota de esta evaluación incluye también las actividades de las evaluaciones anteriores.' : '') : ' Si el alumno suspende, escribe la nota de la recuperación en su columna.'}`;
   }
-  v.innerHTML = toolbar + `
-    <div class="help noprint">Escribe las notas de 0 a 10 (puedes usar coma). Pulsa <b>Intro</b> para bajar al siguiente alumno. Las casillas vacías no cuentan para la media${g.settings.emptyAsZero ? ' <b>(ahora mismo están configuradas para contar como 0)</b>' : ''}. Haz clic en un alumno para ver su ${isRA ? 'desglose por criterios' : 'ficha'}.</div>
+  v.innerHTML = toolbar + `<div class="help noprint">${help}</div>
+    <h3 class="print-only">${esc(periodName(g, cur))}</h3>
     <div class="tablewrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
 function critCodes(g, it) {
@@ -902,44 +1292,63 @@ function critCodes(g, it) {
   return out.join(' · ') || '<span style="color:var(--bad)">sin criterios</span>';
 }
 function onGrade(el) {
-  const g = G(); const it = el.dataset.i, sid = el.dataset.s;
+  const g = G(); const sid = el.dataset.s;
+  const store = el.dataset.r ? (g.recov[el.dataset.r] ||= {}) : (g.grades[el.dataset.i] ||= {});
+  const extra = el.classList.contains('rec') ? 'rec ' : '';
   const raw = el.value.trim().replace(',', '.');
-  if (raw === '') { if (g.grades[it]) delete g.grades[it][sid]; el.className = 'g'; }
+  if (raw === '') { delete store[sid]; el.className = 'g ' + extra; }
   else {
     const n = parseFloat(raw);
     if (isNaN(n) || n < 0 || n > 10 || !/^\d*\.?\d*$/.test(raw)) { el.classList.add('err'); toast('La nota debe ser un número entre 0 y 10'); return; }
-    (g.grades[it] ||= {})[sid] = n; el.value = fmtN(n); el.className = 'g ' + gcls(g, n);
+    store[sid] = n; el.value = fmtN(n); el.className = 'g ' + extra + gcls(g, n);
   }
   save(); updateRow(sid);
 }
 function updateRow(sid) {
   const g = G(); const tr = document.querySelector(`tr[data-sid="${sid}"]`); if (!tr) return;
-  const f = finalGrade(g, sid, ui.period);
+  const cur = curPeriod(g);
+  const cf = courseFinal(g, sid);
+  const e = cur === 'final' ? null : cf.evals[cur];
+  const vspan = val => `<span class="v ${gcls(g, val)}">${fmt(val)}</span>`;
   tr.querySelectorAll('td[data-k]').forEach(td => {
     const k = td.dataset.k;
-    if (k === 'final') td.innerHTML = `<span class="v ${gcls(g, f.final)}">${fmt(f.final)}</span>${f.capped ? ` <span class="cap" title="${esc(f.capped)}">⚠</span>` : ''}`;
-    else { const val = f.parts[k.slice(2)]; td.innerHTML = `<span class="v ${gcls(g, val)}">${fmt(val)}</span>`; }
+    if (k === 'final') td.innerHTML = vspan(cf.final) + markCap(cf.capped);
+    else if (k === 'ev') td.innerHTML = vspan(e.raw) + markCap(e.capped);
+    else if (k === 'def') td.innerHTML = vspan(e.eff) + recMark(e);
+    else if (k.startsWith('e_')) { const x = cf.evals[k.slice(2)]; td.innerHTML = vspan(x.eff) + recMark(x); }
+    else if (k.startsWith('p_')) td.innerHTML = vspan(e.parts[k.slice(2)]);
   });
 }
 function gradeKey(e, el) {
   if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
   e.preventDefault();
-  const col = $$(`input.g[data-i="${el.dataset.i}"]`); const i = col.indexOf(el);
+  const sel = el.dataset.r ? `input.g[data-r="${el.dataset.r}"]` : `input.g[data-i="${el.dataset.i}"]`;
+  const col = $$(sel); const i = col.indexOf(el);
   const nx = col[i + (e.key === 'ArrowUp' ? -1 : 1)];
   if (nx) { el.blur(); nx.focus(); nx.select(); } else el.blur();
 }
 function exportGradesCSV() {
-  const g = G(); const isRA = g.mode === 'ra';
-  const items = (isRA ? g.ra.items : g.tp.items).filter(it => !ui.period || it.period === ui.period);
-  const parts = isRA ? g.ra.ras.map(r => ({id: r.id, name: r.code + ' (' + fmtN(num(r.weight)) + '%)'})) : g.tp.cats.map(c => ({id: c.id, name: c.name + ' (' + fmtN(num(c.weight)) + '%)'}));
-  const rows = [['Apellidos', 'Nombre', ...items.map(it => it.name), ...parts.map(p => p.name), 'Nota final']];
-  for (const s of sortedStudents(g)) {
-    const f = finalGrade(g, s.id, ui.period);
-    const r2 = v => v == null ? '' : Math.round(v * 100) / 100;
-    rows.push([s.surname, s.name, ...items.map(it => { const v = g.grades[it.id]?.[s.id]; return v == null || v === '' ? '' : +v; }), ...parts.map(p => r2(f.parts[p.id])), r2(f.final)]);
+  const g = G(); const isRA = g.mode === 'ra'; const isMedia = g.finalMode === 'media';
+  const cur = curPeriod(g);
+  const r2 = v => v == null || v === '' ? '' : Math.round(v * 100) / 100;
+  let rows;
+  if (cur === 'final') {
+    const P = g.settings.periods;
+    rows = [['Apellidos', 'Nombre', ...P.flatMap(p => isMedia ? [p.name, 'Recuperación ' + p.name] : [p.name]), 'Evaluación final']];
+    for (const s of sortedStudents(g)) {
+      const cf = courseFinal(g, s.id);
+      rows.push([s.surname, s.name, ...P.flatMap(p => isMedia ? [r2(cf.evals[p.id].eff), r2(g.recov[p.id]?.[s.id])] : [r2(cf.evals[p.id].eff)]), r2(cf.final)]);
+    }
+  } else {
+    const items = (isRA ? g.ra.items : g.tp.items).filter(it => it.period === cur);
+    const parts = isRA ? g.ra.ras.map(r => ({id: r.id, name: r.code + ' (' + fmtN(num(r.weight)) + '%)'})) : g.tp.cats.map(c => ({id: c.id, name: c.name + ' (' + fmtN(num(c.weight)) + '%)'}));
+    rows = [['Apellidos', 'Nombre', ...items.map(it => it.name), ...parts.map(p => p.name), 'Nota ' + periodName(g, cur), ...(isMedia ? ['Recuperación', 'Definitiva'] : [])]];
+    for (const s of sortedStudents(g)) {
+      const e = evalGrade(g, s.id, cur);
+      rows.push([s.surname, s.name, ...items.map(it => r2(g.grades[it.id]?.[s.id])), ...parts.map(p => r2(e.parts[p.id])), r2(e.raw), ...(isMedia ? [r2(e.rec), r2(e.eff)] : [])]);
+    }
   }
-  const per = ui.period ? ' ' + periodName(g, ui.period) : '';
-  download(`Notas ${safeName(g.name)}${safeName(per) !== 'grupo' ? ' ' + safeName(per) : ''} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+  download(`Notas ${safeName(g.name)} ${safeName(periodName(g, cur))} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
 }
 
 /* ---------- Criterios de evaluación ---------- */
@@ -957,7 +1366,7 @@ function setMode(m) {
   toast(m === 'ra' ? 'Ahora evalúas por resultados de aprendizaje' : 'Ahora evalúas por teoría y prácticas');
 }
 function sumBadge(total) { const ok = Math.abs(total - 100) < 0.01; return `<span class="sum ${ok ? 'ok' : 'bad'}">Total: ${fmtN(total)} % ${ok ? '✓' : '(debería sumar 100 %)'}</span>`; }
-function periodOpts(g, sel) { return `<option value="">—</option>` + g.settings.periods.map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join(''); }
+function periodOpts(g, sel) { return g.settings.periods.map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join(''); }
 
 function evalTP(g) {
   const total = g.tp.cats.reduce((a, c) => a + num(c.weight), 0);
@@ -1005,7 +1414,7 @@ function curItems(g) { return g.mode === 'ra' ? g.ra.items : g.tp.items; }
 function addItem(catId) {
   const g = G(); const n = curItems(g).length + 1;
   const it = {id: uid(), name: g.mode === 'ra' ? 'Actividad ' + n : (g.tp.cats.find(c => c.id === catId)?.name || 'Actividad') + ' ' + (g.tp.items.filter(i => i.catId === catId).length + 1),
-    date: todayStr(), period: ui.period || '', weight: 1};
+    date: todayStr(), period: (cp => cp === 'final' ? 'p1' : cp)(curPeriod(g)), weight: 1};
   if (g.mode === 'ra') it.crits = []; else it.catId = catId;
   curItems(g).push(it); save(); rerender();
 }
@@ -1094,13 +1503,49 @@ function viewSettings(g, v) {
     <div class="setgrid">
       <label class="lbl">Nombre del grupo<input value="${esc(g.name)}" onchange="setG('name',this.value)"></label>
       <label class="lbl">Módulo<input value="${esc(g.module)}" onchange="setG('module',this.value)"></label>
-      <label class="lbl">Curso / ciclo<input value="${esc(g.course)}" onchange="setG('course',this.value)"></label>
+      <label class="lbl">Ciclo formativo<input value="${esc(g.course)}" onchange="setG('course',this.value)"></label>
       <label class="lbl">Año académico<input value="${esc(g.year)}" onchange="setG('year',this.value)"></label>
     </div></div>
+  <div class="panel"><h2>Curso y evaluaciones</h2>
+    <div onchange="setLevel(document.querySelector('input[name=st_level]:checked').value)">${radioCards('st_level', g.level, LEVEL_OPTS)}</div>
+    ${g.level === '2' ? `<div class="warnbox">${LEVEL2_WARN}</div>` : ''}
+    <h3>Nombres de las evaluaciones</h3>
+    <div class="setgrid">${s.periods.map(p => `<input value="${esc(p.name)}" onchange="setPeriod('${p.id}',this.value)">`).join('')}</div>
+    <h3>Nota de la evaluación final</h3>
+    <div onchange="setFinalMode(document.querySelector('input[name=st_final]:checked').value)">${radioCards('st_final', g.finalMode, FINAL_OPTS)}</div>
+    ${g.finalMode === 'media' ? `
+    <label class="check" style="margin-top:14px"><input type="checkbox" ${s.recoveryCap ? 'checked' : ''} onchange="setGS('recoveryCap',this.checked)">
+      <span>La nota de una evaluación recuperada es como máximo un ${fmtN(passOf(g))} (si no lo marcas, se usa la nota que saque en la recuperación).</span></label>
+    <label class="check" style="margin-top:10px"><input type="checkbox" ${s.requireAllEvals ? 'checked' : ''} onchange="setGS('requireAllEvals',this.checked)">
+      <span>Hay que tener todas las evaluaciones aprobadas (o recuperadas) para aprobar la final. Si no, la nota final queda como máximo en ${passOf(g) - 1}.</span></label>` : ''}
+  </div>
+  <div class="panel"><h2>🗓 Horario y calendario</h2>
+    <p class="muted small" style="margin:-6px 0 12px">Indica qué días y a qué horas tienes clase con este grupo. Si un día tienes clase en dos tramos (por ejemplo, antes y después del recreo), añade dos franjas para ese día.</p>
+    ${(g.schedule || []).length ? `<table class="simple" style="max-width:640px"><thead><tr><th>Día</th><th>Desde</th><th>Hasta</th><th class="num">Horas</th><th class="w-xs"></th></tr></thead><tbody>
+      ${[...g.schedule].sort((a, b) => ((+a.day || 7) - (+b.day || 7)) || (toMin(a.start) - toMin(b.start))).map(sl => `<tr>
+        <td><select onchange="setSlot('${sl.id}','day',this.value)">${[1, 2, 3, 4, 5, 6].map(i => `<option value="${i}" ${+sl.day === i ? 'selected' : ''}>${DAYS[i]}</option>`).join('')}</select></td>
+        <td><input type="time" step="300" value="${sl.start}" onchange="setSlot('${sl.id}','start',this.value)"></td>
+        <td><input type="time" step="300" value="${sl.end}" onchange="setSlot('${sl.id}','end',this.value)"></td>
+        <td class="num">${slotHours(sl) ? fmtN(slotHours(sl)) + ' h' : '<span style="color:var(--bad)">revisa las horas</span>'}</td>
+        <td><button class="x" onclick="delSlot('${sl.id}')">✕</button></td></tr>`).join('')}
+    </tbody></table>` : '<p class="muted">Todavía no has puesto el horario.</p>'}
+    <div class="toolbar" style="margin:10px 0 0"><button class="btn sm primary" onclick="addSlot()">+ Añadir día de clase</button>
+      ${weeklyHours(g) ? `<span class="sum ok">Total: ${fmtN(weeklyHours(g))} h a la semana</span>` : ''}</div>
+    <h3>Fechas del curso para este grupo</h3>
+    <div class="setgrid">
+      <label class="lbl">Primer día de clase<input type="date" value="${s.startDate || ''}" onchange="setGS('startDate',this.value)"></label>
+      <label class="lbl">Último día de clase<input type="date" value="${s.endDate || ''}" onchange="setGS('endDate',this.value)"></label>
+    </div>
+    <p class="muted small">Con las fechas, la app te avisa de los días de clase en los que te falta pasar lista${g.level === '2' ? ' (en 2º, pon como último día el de antes de la formación en empresa)' : ''}.</p>
+    ${hasSchedule(g) && s.startDate && s.endDate ? (() => { const n = classDaysBetween(g, s.startDate, s.endDate); const h = n.reduce((a, d) => a + dayHours(g, d), 0);
+      return `<div class="help">Con este horario salen <b>${n.length} días de clase</b> y <b>${fmtN(h)} horas</b> entre esas fechas (sin descontar festivos).
+        <button class="btn sm" onclick="setGS('totalHours',${h})">Usar ${fmtN(h)} h como horas totales del módulo</button>
+        <br><span class="small">Mejor aún: si conoces las horas oficiales del módulo según el currículo, escríbelas abajo en «Horas totales del módulo».</span></div>`; })() : ''}
+  </div>
   <div class="panel"><h2>Asistencia</h2>
     <div class="setgrid">
       <label class="lbl">Horas totales del módulo (0 = usar las horas registradas)<input type="number" min="0" step="any" value="${s.totalHours}" onchange="setGS('totalHours',num(this.value))"></label>
-      <label class="lbl">Horas por sesión (valor por defecto)<input type="number" min="0" step="0.5" value="${s.hoursPerSession}" onchange="setGS('hoursPerSession',num(this.value))"></label>
+      <label class="lbl">Horas por sesión si no hay horario<input type="number" min="0" step="0.5" value="${s.hoursPerSession}" onchange="setGS('hoursPerSession',num(this.value))"></label>
       <label class="lbl">Límite de faltas sin justificar (%)<input type="number" min="0" max="100" step="any" value="${s.absenceLimit}" onchange="setGS('absenceLimit',num(this.value))"></label>
       <label class="lbl">Cuántos retrasos equivalen a una falta (0 = no cuentan)<input type="number" min="0" step="1" value="${s.latesPerAbsence}" onchange="setGS('latesPerAbsence',num(this.value))"></label>
     </div></div>
@@ -1110,9 +1555,6 @@ function viewSettings(g, v) {
     </div>
     <label class="check" style="margin-top:14px"><input type="checkbox" ${s.emptyAsZero ? 'checked' : ''} onchange="setGS('emptyAsZero',this.checked)">
       <span>Contar las notas vacías como 0 (útil al cerrar la evaluación para quien no entregó). Si no lo marcas, las casillas vacías no cuentan para la media.</span></label>
-    <h3>Evaluaciones / trimestres</h3>
-    <table class="simple" style="max-width:480px"><tbody>${s.periods.map(p => `<tr><td><input value="${esc(p.name)}" onchange="setPeriod('${p.id}',this.value)"></td><td class="w-xs"><button class="x" onclick="delPeriod('${p.id}')">✕</button></td></tr>`).join('')}</tbody></table>
-    <button class="btn sm" style="margin-top:8px" onclick="addPeriod()">+ Añadir evaluación</button>
   </div>
   <div class="panel"><h2>Copias y compartir</h2>
     <div class="toolbar">
@@ -1127,18 +1569,27 @@ function viewSettings(g, v) {
 function setG(f, v) { G()[f] = v.trim(); save(); renderAll(); }
 function setGS(f, v) { G().settings[f] = v; save(); rerender(); }
 function setPeriod(id, v) { G().settings.periods.find(p => p.id === id).name = v; save(); }
-function addPeriod() { const s = G().settings; s.periods.push({id: uid(), name: (s.periods.length + 1) + 'ª Evaluación'}); save(); rerender(); }
-function delPeriod(id) {
-  const g = G(); if (!confirm('¿Eliminar esta evaluación? Las actividades asignadas a ella quedarán sin evaluación asignada (no se borran).')) return;
-  g.settings.periods = g.settings.periods.filter(p => p.id !== id);
-  [...g.tp.items, ...g.ra.items].forEach(i => { if (i.period === id) i.period = ''; });
-  if (ui.period === id) ui.period = '';
+function setLevel(level) {
+  const g = G(); if (g.level === level) return;
+  if (level === '2') {
+    const n = [...g.tp.items, ...g.ra.items].filter(it => it.period === 'p3').length;
+    if (!confirm(LEVEL2_WARN.replace('⚠ ', '') + (n ? `\n\nHay ${n} actividad(es) en la 3ª evaluación: pasarán a la 2ª evaluación.` : '') + '\n\n¿Continuar?')) { rerender(); return; }
+  }
+  g.level = level; applyLevel(g); ui.period = '';
+  save(); renderAll(); toast(level === '2' ? 'Segundo curso: 2 evaluaciones + final' : 'Primer curso: 3 evaluaciones + final');
+}
+function addSlot() {
+  const g = G(); const last = g.schedule[g.schedule.length - 1];
+  g.schedule.push({id: uid(), day: last ? Math.min(+last.day + 2, 5) : 1, start: last?.start || '08:00', end: last?.end || '11:00'});
   save(); rerender();
 }
+function setSlot(id, f, v) { const sl = G().schedule.find(x => x.id === id); sl[f] = f === 'day' ? +v : v; save(); rerender(); }
+function delSlot(id) { const g = G(); g.schedule = g.schedule.filter(x => x.id !== id); save(); rerender(); }
+function setFinalMode(m) { const g = G(); g.finalMode = m; save(); renderAll(); }
 function duplicateStructure() {
   const g = G(); const name = prompt('Nombre del nuevo grupo:', g.name + ' (copia)'); if (!name) return;
   const n = newGroup({name: name.trim(), module: g.module, course: g.course, year: g.year});
-  cloneStructure(g, n); db.groups.push(n); ui.gid = n.id; ui.tab = 'alumnos';
+  cloneStructure(g, n); n.level = g.level; n.finalMode = g.finalMode; applyLevel(n); db.groups.push(n); ui.gid = n.id; ui.tab = 'alumnos';
   save(); saveUI(); renderAll(); toast('Grupo creado con los mismos criterios');
 }
 function exportGroup() {
