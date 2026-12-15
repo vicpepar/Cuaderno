@@ -270,6 +270,14 @@ table.simple td.num,table.simple th.num{text-align:center}
   .ficha{flex-direction:column;align-items:center}
   .rahead{grid-template-columns:70px 1fr 80px auto}
   table.grid th.stick,table.grid td.stick{min-width:150px}
+  .memtable{width:100%;table-layout:fixed}
+  .memtable td{padding:8px 6px;font-size:13px;word-wrap:break-word}
+  .memtable td.num{min-width:0}
+  .memtable td.head{font-size:10.5px;word-wrap:normal;overflow-wrap:normal;padding:6px 2px;letter-spacing:-.01em}
+  .memtable td.vert{width:30px;padding:6px 2px}
+  .memtable td.lab2 .rg{display:block;font-size:12px;color:#4b5563}
+  .memtable col.c-vert{width:30px}
+  .memtable col.c-num{width:24%}
   .att-row{flex-wrap:wrap}
   .att-btns{width:100%;justify-content:space-between}
   .ab{flex:1}
@@ -1512,9 +1520,10 @@ function memTableHTML(st, inline = false) {
   const c = inline ? 'text-align:center;' : '';
   const td = (txt, cls = '', extra = '', st2 = '') => `<td class="${cls}" ${extra} style="${b}${st2}">${txt}</td>`;
   return `<table class="memtable" style="${inline ? 'border-collapse:collapse;' : ''}">
-    <tr>${td('', 'blank', 'colspan="2"', inline ? 'border:none;' : '')}${td('<b>Nº ALUMNOS</b>', 'head', '', gr + c)}${td('<b>% ALUMNOS</b>', 'head', '', gr + c)}</tr>
+    ${inline ? '' : '<colgroup><col class="c-vert"><col><col class="c-num"><col class="c-num"></colgroup>'}
+    <tr>${td('', 'blank', 'colspan="2"', inline ? 'border:none;' : '')}${td('<b>Nº<br>ALUMNOS</b>', 'head', '', gr + c)}${td('<b>%<br>ALUMNOS</b>', 'head', '', gr + c)}</tr>
     <tr>${td('<b>MATRICULADOS (1)</b>', 'lab', 'colspan="2"', gr + c)}${td(st.n, 'num', 'colspan="2"', c)}</tr>
-    ${st.bands.map((x, i) => `<tr>${i === 0 ? td('<b>EVALUADOS (2)</b>', 'lab vert', 'rowspan="4"', gr + c) : ''}${td(`<b>${x.label}</b> (${x.range})`, 'lab2', '', gr)}${td(x.c, 'num', '', c)}${td(fmtN(x.p), 'num', '', c)}</tr>`).join('')}
+    ${st.bands.map((x, i) => `<tr>${i === 0 ? td('<b>EVALUADOS (2)</b>', 'lab vert', 'rowspan="4"', gr + c) : ''}${td(`<b>${x.label}</b> <span class="rg">(${x.range})</span>`, 'lab2', '', gr)}${td(x.c, 'num', '', c)}${td(fmtN(x.p), 'num', '', c)}</tr>`).join('')}
     <tr>${td('<b>NO EVALUADOS</b>', 'lab', 'colspan="2"', gr + c)}${td(st.ne.c, 'num', '', c)}${td(fmtN(st.ne.p), 'num', '', c)}</tr>
   </table>`;
 }
