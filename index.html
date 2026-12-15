@@ -386,6 +386,8 @@ try { CONFIG = JSON.parse(document.getElementById('appConfig').textContent) || C
 CONFIG.users = CONFIG.users || [];
 let currentUser = null;
 const findUser = u => CONFIG.users.find(x => x.user.toLowerCase() === String(u || '').trim().toLowerCase());
+// Nombre para mostrar a partir del usuario: «victor» → «Victor», «maria.lopez» → «Maria Lopez»
+const displayName = u => String(u || '').replace(/[._-]+/g, ' ').trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const isAdmin = () => !CONFIG.users.length || findUser(currentUser)?.role === 'admin';
 // Cada usuario guarda sus datos por separado en el dispositivo
 const dbKey = () => currentUser ? 'db:' + currentUser.toLowerCase() : 'db';
@@ -768,7 +770,7 @@ function renderSidebar() {
   $('#sidebar').innerHTML = `
     <div class="brand ${LOGO_FIJO ? 'fixed' : ''}" ${LOGO_FIJO ? '' : 'onclick="openSchool()" title="Cambiar logotipo y nombre del centro"'}>
       ${sc.logo ? `<div class="logo-box"><img src="${sc.logo}" alt="Logotipo"></div>` : ''}
-      <div>${sc.name ? esc(sc.name) : '📒 Cuaderno'}<br><small>${sc.name ? 'Cuaderno del profesor' : 'del profesor'}</small></div>
+      <div>${sc.name ? esc(sc.name) + '<br><small>Cuaderno del profesor</small>' : '📒 Cuaderno<br>del profesor' + (currentUser ? ' ' + esc(displayName(currentUser)) : '')}</div>
       ${sc.logo || LOGO_FIJO ? '' : `<div class="logo-add">+ Añadir logotipo del centro</div>`}
     </div>
     <div class="side-title">Mis grupos</div>
