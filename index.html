@@ -33,6 +33,31 @@ button,input,select,textarea{font:inherit;color:inherit}
 .logo-add{font-size:12px;font-weight:500;color:#8fb3f5}
 .print-head{display:none}
 .print-only{display:none}
+.ghead{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);user-select:none}
+.switch input{display:none}
+.switch .slider{width:38px;height:22px;border-radius:20px;background:#c9ced6;position:relative;transition:background .2s}
+.switch .slider::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked + .slider{background:var(--ok)}
+.switch input:checked + .slider::after{transform:translateX(16px)}
+.switch input:checked ~ .sw-txt{color:var(--ok)}
+.robanner{background:#eef0f4;border:1px solid #d5dae2;color:#4b5563;border-radius:10px;padding:10px 14px;margin-top:14px;font-size:13.5px}
+.grp.archived{opacity:.55;filter:grayscale(1)}
+.grp.archived.active{opacity:.85;background:#2d3440}
+.ro .ro-hide{display:none!important}
+.ro input:disabled,.ro select:disabled,.ro textarea:disabled{background:#f6f7f9;color:#4b5563;cursor:default}
+.ro .mode{pointer-events:none}
+.ro .ab:disabled{display:inline-block!important;cursor:default;opacity:.85}
+.memtable{border-collapse:collapse;margin-top:4px}
+.memtable td{border:1px solid #9aa3ae;padding:9px 14px;font-size:14px}
+.memtable td.blank{border:none}
+.memtable td.head,.memtable td.lab,.memtable td.lab2{background:#e6e8ec}
+.memtable td.head,.memtable td.lab,.memtable td.num{text-align:center}
+.memtable td.num{min-width:130px;font-weight:600}
+.memtable td.vert{width:34px;padding:8px 4px}
+.memtable td.vert b{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+details.memlist{border-bottom:1px solid #eef0f3;padding:8px 0}
+details.memlist summary{cursor:pointer}
 .nm-short{display:none}
 .tablewrap.nwset table.grid th.stick,.tablewrap.nwset table.grid td.stick{width:var(--nw);min-width:var(--nw);max-width:var(--nw);overflow:hidden}
 .tablewrap.nwset .sname{gap:calc(8px * var(--avp,1));white-space:nowrap;overflow:hidden}
@@ -454,7 +479,8 @@ function newGroup(o) {
     students: [], attendance: {}, sessionHours: {},
     tp: {cats: [{id: uid(), name: 'Teoría', weight: 40}, {id: uid(), name: 'Prácticas', weight: 60}], items: []},
     ra: {ras: [], items: []},
-    grades: {}, recov: {}, schedule: [], noClass: {}, attHours: {}
+    grades: {}, recov: {}, schedule: [], noClass: {}, attHours: {},
+    active: o.active !== false, created: Date.now()
   };
   applyLevel(g);
   return g;
@@ -481,6 +507,8 @@ function migrate() {
     }
     g.finalMode = g.finalMode || 'media';
     g.schedule = g.schedule || []; g.noClass = g.noClass || {}; g.attHours = g.attHours || {};
+    if (g.active === undefined) g.active = true;
+    if (!g.created) g.created = Date.now() - (db.groups.length - db.groups.indexOf(g)) * 1000;
     applyLevel(g);
   }
 }
@@ -648,7 +676,7 @@ function addDays(d, n) { const t = new Date(d + 'T12:00'); t.setDate(t.getDate()
 function classDaysBetween(g, from, to) { const out = []; if (!from || !to) return out; for (let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) if (isClassDay(g, d)) out.push(d); return out; }
 // Días de clase ya pasados en los que no se ha pasado lista
 function pendingDays(g) {
-  if (!hasSchedule(g)) return [];
+  if (!hasSchedule(g) || g.active === false) return [];
   const today = todayStr();
   const reg = Object.keys(g.attendance).sort();
   const from = g.settings.startDate || reg[0];
@@ -707,7 +735,7 @@ function csv(rows) {
 const safeName = s => String(s || 'grupo').replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'grupo';
 
 /* ---------- Render general ---------- */
-const TABS = [['alumnos', '👥 Alumnos'], ['asistencia', '✅ Asistencia'], ['notas', '📝 Notas'], ['evaluacion', '⚖️ Criterios de evaluación'], ['ajustes', '⚙️ Ajustes del grupo']];
+const TABS = [['alumnos', '👥 Alumnos'], ['asistencia', '✅ Asistencia'], ['notas', '📝 Notas'], ['evaluacion', '⚖️ Criterios de evaluación'], ['memoria', '📋 Memoria del módulo'], ['ajustes', '⚙️ Ajustes del grupo']];
 function renderAll() { renderSidebar(); renderMain(); }
 function renderSidebar() {
   const days = db.lastBackup ? Math.floor((Date.now() - db.lastBackup) / 864e5) : null;
@@ -719,11 +747,9 @@ function renderSidebar() {
       ${sc.logo || LOGO_FIJO ? '' : `<div class="logo-add">+ Añadir logotipo del centro</div>`}
     </div>
     <div class="side-title">Mis grupos</div>
-    <nav class="groups">${db.groups.map(g => `
-      <button class="grp ${g.id === ui.gid ? 'active' : ''}" onclick="selGroup('${g.id}')">
-        <b>${esc(g.name)}</b><small>${esc(g.module ? g.module + ' · ' : '')}${g.students.length} alumnos</small>
-      </button>`).join('') || '<p class="side-empty">Aún no hay grupos</p>'}
-    </nav>
+    <nav class="groups">${grpBtns(byCreation(db.groups.filter(g => g.active !== false))) || `<p class="side-empty">${db.groups.length ? 'No hay grupos activos' : 'Aún no hay grupos'}</p>`}</nav>
+    ${db.groups.some(g => g.active === false) ? `<div class="side-title">📦 Grupos anteriores</div>
+    <nav class="groups">${grpBtns(byCreation(db.groups.filter(g => g.active === false)))}</nav>` : ''}
     <button class="side-btn primary" onclick="openNewGroup()">+ Nuevo grupo</button>
     <div class="side-foot">
       <button class="side-btn" onclick="exportBackup()">⬇ Hacer copia de seguridad</button>
@@ -734,6 +760,14 @@ function renderSidebar() {
       <div id="saveStatus" class="save-status"></div>
     </div>`;
 }
+const byCreation = list => [...list].sort((a, b) => (a.created || 0) - (b.created || 0));
+function grpBtns(list) {
+  return list.map(g => `
+      <button class="grp ${g.id === ui.gid ? 'active' : ''} ${g.active === false ? 'archived' : ''}" onclick="selGroup('${g.id}')">
+        <b>${g.active === false ? '🔒 ' : ''}${esc(g.name)}</b><small>${esc(g.module ? g.module + ' · ' : '')}${g.year ? esc(g.year) + ' · ' : ''}${g.students.length} alumnos</small>
+      </button>`).join('');
+}
+const isRO = () => G()?.active === false;
 function renderMain() {
   const m = $('#main'); const st = m.scrollTop; const g = G();
   if (!g) { m.innerHTML = welcomeHTML(); return; }
@@ -741,17 +775,37 @@ function renderMain() {
   m.innerHTML = `
     <div class="print-head">${sc.logo ? `<img src="${sc.logo}" alt="">` : ''}<div><b>${esc(sc.name || '')}</b><br>${esc(g.name)} (${esc(LEVELS[g.level])})${g.module ? ' · ' + esc(g.module) : ''}${g.year ? ' · ' + esc(g.year) : ''}<br><small>${new Date().toLocaleDateString('es-ES')}</small></div></div>
     <header class="noprint">
-      <h1>${esc(g.name)}</h1>
+      <div class="ghead">
+        <h1>${g.active === false ? '🔒 ' : ''}${esc(g.name)}</h1>
+        <label class="switch" title="Activa o desactiva el grupo"><input type="checkbox" ${g.active !== false ? 'checked' : ''} onchange="setActive(this.checked)"><span class="slider"></span><span class="sw-txt">${g.active !== false ? 'Grupo activo' : 'Grupo desactivado'}</span></label>
+      </div>
       <div class="sub">${[LEVELS[g.level], g.module, g.course, g.year].filter(Boolean).map(esc).join(' · ')} · <span class="pill">${g.mode === 'ra' ? 'Por resultados de aprendizaje' : 'Por teoría y prácticas'}</span> <span class="pill">${g.finalMode === 'media' ? 'Final: media de evaluaciones' : 'Final: evaluación continua'}</span></div>
     </header>
+    ${g.active === false ? `<div class="robanner noprint">🔒 <b>Grupo desactivado (solo consulta).</b> Puedes ver todos sus datos, pero no modificar nada. Para hacer cambios, vuelve a activarlo con el interruptor de arriba.</div>` : ''}
     <div class="tabs">${TABS.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
     <section id="view"></section>`;
-  const views = {alumnos: viewStudents, asistencia: viewAttendance, notas: viewGrades, evaluacion: viewEval, ajustes: viewSettings};
+  const views = {alumnos: viewStudents, asistencia: viewAttendance, notas: viewGrades, evaluacion: viewEval, memoria: viewMemoria, ajustes: viewSettings};
   (views[ui.tab] || viewStudents)(g, $('#view'));
+  if (g.active === false) lockView($('#view'));
   bindNarrow();
   m.scrollTop = st;
 }
 function rerender() { renderMain(); }
+// Grupo desactivado: se puede navegar, consultar, exportar e imprimir, pero no modificar
+const RO_OK = /export|print|duplicateStructure|delGroup|ui\.period|ui\.attView|ui\.attDate|ui\.memP|jumpClass|shiftDay|setTab|editStudent\('|filterCards|copyMemoria/;
+function lockView(root) {
+  root.classList.add('ro');
+  root.querySelectorAll('input, select, textarea, button').forEach(el => {
+    const h = (el.getAttribute('onclick') || '') + (el.getAttribute('onchange') || '') + (el.getAttribute('oninput') || '');
+    if (!RO_OK.test(h)) { el.disabled = true; if (el.tagName === 'BUTTON' && !el.closest('.seg')) el.classList.add('ro-hide'); }
+  });
+}
+function setActive(on) {
+  const g = G();
+  if (!on && !confirm(`¿Desactivar el grupo «${g.name}»?\n\nPasará a «Grupos anteriores»: podrás consultar todos sus datos, pero no modificarlos hasta que lo vuelvas a activar.`)) { renderMain(); return; }
+  g.active = on; save(); renderAll();
+  toast(on ? 'Grupo activado: ya puedes modificarlo' : 'Grupo desactivado: solo consulta');
+}
 function selGroup(id) { ui.gid = id; ui.period = ''; saveUI(); renderAll(); $('#main').scrollTop = 0; }
 function setTab(t) { ui.tab = t; saveUI(); renderMain(); $('#main').scrollTop = 0; }
 
@@ -961,6 +1015,8 @@ function openNewGroup() {
     <div id="ng_warn" class="warnbox" style="display:none">${LEVEL2_WARN}</div>
     <h3>¿Cómo se calcula la nota de la evaluación final?</h3>
     ${radioCards('ng_final', 'media', FINAL_OPTS)}
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="ng_active" checked>
+      <span><b>Grupo activo.</b> Desmárcalo si es un grupo de un curso anterior que solo quieres tener para consultar (no se podrá modificar hasta que lo actives).</span></label>
     <h3>¿Cómo vas a calificar las actividades?</h3>
     ${modeCards('ng_mode', 'tp')}
     ${db.groups.length ? `<label class="lbl" style="margin-top:14px">Copiar criterios de evaluación y ajustes de otro grupo (opcional)
@@ -976,7 +1032,7 @@ function createGroup() {
   if (!name) { toast('Ponle un nombre al grupo'); $('#ng_name').focus(); return; }
   const val = n => document.querySelector(`input[name=${n}]:checked`)?.value;
   const g = newGroup({name, module: $('#ng_module').value.trim(), course: $('#ng_course').value.trim(), year: $('#ng_year').value.trim(),
-    mode: val('ng_mode') || 'tp', level: val('ng_level') || '1', finalMode: val('ng_final') || 'media'});
+    mode: val('ng_mode') || 'tp', level: val('ng_level') || '1', finalMode: val('ng_final') || 'media', active: $('#ng_active').checked});
   const cp = $('#ng_copy')?.value;
   if (cp) { const src = db.groups.find(x => x.id === cp); if (src) { cloneStructure(src, g); g.mode = val('ng_mode') || g.mode; applyLevel(g); } }
   db.groups.push(g); ui.gid = g.id; ui.tab = 'alumnos'; ui.period = '';
@@ -1050,11 +1106,18 @@ function editStudent(id) {
         ${fld('Email', 'f_email', s.email, 'email')}${fld('Teléfono', 'f_phone', s.phone, 'tel')}
         ${fld('Contacto familiar / tutor legal', 'f_contact', s.contact, 'text', 'full')}
         <label class="full">Observaciones (adaptaciones, convalidaciones, etc.)<textarea id="f_notes" rows="3">${esc(s.notes || '')}</textarea></label>
+        <label class="check full"><input type="checkbox" id="f_noeval" ${s.noEval ? 'checked' : ''}><span><b>No evaluado</b> (abandono, anulación de matrícula, pérdida de la evaluación continua…). Cuenta como «No evaluado» en la memoria del módulo.</span></label>
       </div>
     </div>
     ${summary}
     <div class="mfoot">${id ? `<button class="btn danger" onclick="delStudent('${id}')">Eliminar alumno</button>` : ''}<span class="sp"></span>
       <button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="saveStudent('${id || ''}')">Guardar</button></div>`, 'wide');
+  if (isRO()) {
+    const b = $('#modalBox');
+    b.querySelectorAll('input, textarea, select').forEach(el => el.disabled = true);
+    b.querySelectorAll('.ficha-photo .btn, .ficha-photo label').forEach(el => el.style.display = 'none');
+    b.querySelector('.mfoot').innerHTML = '<span class="muted small">🔒 Grupo desactivado: solo consulta</span><span class="sp"></span><button class="btn primary" onclick="closeModal()">Cerrar</button>';
+  }
 }
 // Recorte cuadrado centrado y reducción a 320 px para no ocupar mucho espacio
 function squarePhoto(file, cb) {
@@ -1131,8 +1194,9 @@ function qpMove(d) {
 function endQuickPhotos() { qp = null; closeModal(); renderAll(); }
 function saveStudent(id) {
   const g = G();
+  if (isRO()) return;
   const data = {name: $('#f_name').value.trim(), surname: $('#f_surname').value.trim(), dni: $('#f_dni').value.trim(), birth: $('#f_birth').value,
-    email: $('#f_email').value.trim(), phone: $('#f_phone').value.trim(), contact: $('#f_contact').value.trim(), notes: $('#f_notes').value, photo: tmpPhoto};
+    email: $('#f_email').value.trim(), phone: $('#f_phone').value.trim(), contact: $('#f_contact').value.trim(), notes: $('#f_notes').value, photo: tmpPhoto, noEval: $('#f_noeval').checked};
   if (!data.name) { toast('El nombre es obligatorio'); $('#f_name').focus(); return; }
   if (id) Object.assign(g.students.find(x => x.id === id), data);
   else g.students.push(Object.assign({id: uid()}, data));
@@ -1414,6 +1478,105 @@ function exportGradesCSV() {
     }
   }
   download(`Notas ${safeName(g.name)} ${safeName(periodName(g, cur))} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+}
+
+/* ---------- Memoria del módulo ---------- */
+const MEM_BANDS = [
+  {k: 'mb', label: 'Muy bueno', range: '≥ 8', test: v => v >= 8},
+  {k: 'b', label: 'Bueno', range: '6 – 7', test: v => v >= 6 && v < 8},
+  {k: 'm', label: 'Medio', range: '5', test: v => v >= 5 && v < 6},
+  {k: 'r', label: 'Malo', range: '< 5', test: v => v < 5}];
+// Nota «de acta»: entera; por debajo de 5 nunca se redondea hacia el aprobado
+function actaGrade(v, pass) { if (v == null) return null; const r = Math.round(v); return v < pass ? Math.min(r, Math.ceil(pass) - 1) : r; }
+function memoriaStats(g, pid) {
+  const pass = passOf(g), round = g.settings.memRound !== false;
+  const rows = sortedStudents(g).map(s => {
+    let v = pid === 'final' ? courseFinal(g, s.id).final : evalGrade(g, s.id, pid).eff;
+    if (v != null && round) v = actaGrade(v, pass);
+    const noEval = !!s.noEval || v == null;
+    return {s, v, noEval, band: noEval ? 'ne' : MEM_BANDS.find(b => b.test(v)).k};
+  });
+  const n = rows.length;
+  const count = k => rows.filter(r => r.band === k).length;
+  const pct = c => n ? Math.round(c / n * 10000) / 100 : 0;
+  const ev = rows.filter(r => !r.noEval);
+  const passed = ev.filter(r => r.v >= pass).length;
+  return {rows, n, bands: MEM_BANDS.map(b => ({...b, c: count(b.k), p: pct(count(b.k))})), ne: {c: count('ne'), p: pct(count('ne'))},
+    evaluated: ev.length, passed, failed: ev.length - passed, pct, mean: ev.length ? ev.reduce((a, r) => a + r.v, 0) / ev.length : null};
+}
+function curMemP(g) { return ui.memP === 'final' || pIndex(g, ui.memP) >= 0 ? ui.memP : 'final'; }
+function memTableHTML(st, inline = false) {
+  // inline = estilos incrustados para pegar en Word / Google Docs
+  const b = inline ? 'border:1px solid #000;padding:6px 10px;font-family:Arial,sans-serif;font-size:11pt;' : '';
+  const gr = inline ? 'background:#d9d9d9;' : '';
+  const c = inline ? 'text-align:center;' : '';
+  const td = (txt, cls = '', extra = '', st2 = '') => `<td class="${cls}" ${extra} style="${b}${st2}">${txt}</td>`;
+  return `<table class="memtable" style="${inline ? 'border-collapse:collapse;' : ''}">
+    <tr>${td('', 'blank', 'colspan="2"', inline ? 'border:none;' : '')}${td('<b>Nº ALUMNOS</b>', 'head', '', gr + c)}${td('<b>% ALUMNOS</b>', 'head', '', gr + c)}</tr>
+    <tr>${td('<b>MATRICULADOS (1)</b>', 'lab', 'colspan="2"', gr + c)}${td(st.n, 'num', 'colspan="2"', c)}</tr>
+    ${st.bands.map((x, i) => `<tr>${i === 0 ? td('<b>EVALUADOS (2)</b>', 'lab vert', 'rowspan="4"', gr + c) : ''}${td(`<b>${x.label}</b> (${x.range})`, 'lab2', '', gr)}${td(x.c, 'num', '', c)}${td(fmtN(x.p), 'num', '', c)}</tr>`).join('')}
+    <tr>${td('<b>NO EVALUADOS</b>', 'lab', 'colspan="2"', gr + c)}${td(st.ne.c, 'num', '', c)}${td(fmtN(st.ne.p), 'num', '', c)}</tr>
+  </table>`;
+}
+function viewMemoria(g, v) {
+  const P = curMemP(g);
+  const st = memoriaStats(g, P);
+  const pname = P === 'final' ? 'Evaluación final' : periodName(g, P);
+  const listFor = k => st.rows.filter(r => r.band === k);
+  if (!st.n) { v.innerHTML = '<div class="empty">Añade primero alumnos al grupo.</div>'; return; }
+  v.innerHTML = `
+    <div class="toolbar">
+      <div class="seg">${g.settings.periods.map(p => `<button class="${P === p.id ? 'on' : ''}" onclick="ui.memP='${p.id}';rerender()">${esc(p.name)}</button>`).join('')}<button class="${P === 'final' ? 'on' : ''}" onclick="ui.memP='final';rerender()">🏁 Evaluación final</button></div>
+      <span class="sp"></span>
+      <button class="btn" onclick="copyMemoria()">📋 Copiar tabla</button>
+      <button class="btn" onclick="exportMemoriaCSV()">⬇ Excel</button>
+      <button class="btn" onclick="print()">🖨 Imprimir</button>
+    </div>
+    <div class="panel">
+      <h2>Resultados · ${esc(pname)}</h2>
+      ${memTableHTML(st)}
+      <p class="small muted" style="margin:10px 0 0">(1) Alumnado matriculado en el módulo en este grupo. (2) Alumnado con calificación en la ${esc(pname.toLowerCase())}. Los porcentajes se calculan sobre el total de matriculados.</p>
+      <label class="check noprint" style="margin-top:12px"><input type="checkbox" ${g.settings.memRound !== false ? 'checked' : ''} onchange="setGS('memRound',this.checked)">
+        <span>Clasificar con la <b>nota redondeada a entero</b>, como en el acta (una nota por debajo de ${fmtN(passOf(g))} nunca se redondea al aprobado: un 4,7 cuenta como 4). Si lo desmarcas, se usa la nota con decimales (un 7,6 cuenta como «Bueno»).</span></label>
+    </div>
+    <div class="panel">
+      <h2>Otros datos</h2>
+      <div class="kv">
+        <div><b>${st.evaluated}</b><span>Evaluados</span></div>
+        <div><b class="v pass">${st.passed}</b><span>Aprobados (${fmtN(st.pct(st.passed))} % de matriculados)</span></div>
+        <div><b class="v fail">${st.failed}</b><span>Suspendidos (${fmtN(st.pct(st.failed))} % de matriculados)</span></div>
+        <div><b>${st.evaluated ? fmtN(Math.round(st.passed / st.evaluated * 10000) / 100) + ' %' : '—'}</b><span>Aprobados sobre evaluados</span></div>
+        <div><b>${fmt(st.mean)}</b><span>Nota media de los evaluados</span></div>
+      </div>
+    </div>
+    <div class="panel noprint">
+      <h2>Alumnos en cada apartado</h2>
+      <p class="muted small" style="margin-top:-6px">Para comprobar los datos. Para marcar a un alumno como «No evaluado» (abandono, anulación de matrícula…), ábrelo y marca la casilla en su ficha.</p>
+      ${[...st.bands.map(b => ({k: b.k, t: `${b.label} (${b.range})`})), {k: 'ne', t: 'No evaluados'}].map(x => { const l = listFor(x.k);
+        return `<details class="memlist" ${l.length ? '' : 'disabled'}><summary><b>${x.t}</b> · ${l.length} alumno${l.length === 1 ? '' : 's'}</summary>
+          ${l.length ? `<div class="chips" style="margin:8px 0 4px">${l.map(r => `<span class="chip" onclick="editStudent('${r.s.id}')">${esc(fullName(r.s))}${r.v != null ? ' · ' + fmtN(r.v) : ''}${r.s.noEval ? ' · marcado como no evaluado' : ''}</span>`).join('')}</div>` : ''}</details>`; }).join('')}
+    </div>`;
+}
+async function copyMemoria() {
+  const g = G(); const P = curMemP(g); const st = memoriaStats(g, P);
+  const html = memTableHTML(st, true);
+  const txt = [['', 'Nº ALUMNOS', '% ALUMNOS'], ['MATRICULADOS', st.n, ''], ...st.bands.map(b => [`EVALUADOS - ${b.label} (${b.range})`, b.c, fmtN(b.p)]), ['NO EVALUADOS', st.ne.c, fmtN(st.ne.p)]].map(r => r.join('\t')).join('\n');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([txt], {type: 'text/plain'})})]);
+    toast('Tabla copiada: pégala en el documento de la memoria');
+  } catch (e) {
+    try { await navigator.clipboard.writeText(txt); toast('Tabla copiada (como texto)'); } catch (e2) { alert('No se ha podido copiar. Usa «Excel» o «Imprimir».'); }
+  }
+}
+function exportMemoriaCSV() {
+  const g = G(); const P = curMemP(g); const st = memoriaStats(g, P);
+  const rows = [['Memoria del módulo', g.module || '', g.name, P === 'final' ? 'Evaluación final' : periodName(g, P)], [],
+    ['', '', 'Nº ALUMNOS', '% ALUMNOS'], ['MATRICULADOS', '', st.n, ''],
+    ...st.bands.map(b => ['EVALUADOS', `${b.label} (${b.range})`, b.c, b.p]), ['NO EVALUADOS', '', st.ne.c, st.ne.p], [],
+    ['Aprobados', '', st.passed, st.pct(st.passed)], ['Suspendidos', '', st.failed, st.pct(st.failed)], ['Nota media evaluados', '', st.mean == null ? '' : Math.round(st.mean * 100) / 100, ''], [],
+    ['Apellidos', 'Nombre', 'Nota', 'Apartado'],
+    ...st.rows.map(r => [r.s.surname, r.s.name, r.v == null ? '' : r.v, r.band === 'ne' ? 'No evaluado' : MEM_BANDS.find(b => b.k === r.band).label])];
+  download(`Memoria ${safeName(g.name)} ${safeName(P === 'final' ? 'final' : periodName(g, P))} ${todayStr()}.csv`, csv(rows), 'text/csv;charset=utf-8');
 }
 
 /* ---------- Criterios de evaluación ---------- */
