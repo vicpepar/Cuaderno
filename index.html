@@ -591,11 +591,10 @@ const itemW = it => (it.weight === '' || it.weight == null) ? 1 : it.weight;
 const passOf = g => num(g.settings.passGrade) || 5;
 
 // Actividades que cuentan para una evaluación.
-// Media de evaluaciones: solo las de esa evaluación. Evaluación continua: esa evaluación y todas las anteriores.
+// Cada evaluación cuenta solo sus propias actividades (en los dos sistemas).
 function itemsFor(g, list, pid) {
   if (!pid) return list;
   const i = pIndex(g, pid);
-  if (g.finalMode === 'continua') return list.filter(it => { const k = pIndex(g, it.period); return k >= 0 && k <= i; });
   return list.filter(it => it.period === pid);
 }
 // Nota calculada a partir de las actividades (pid vacío = todas las actividades del curso)
@@ -656,9 +655,27 @@ function courseFinal(g, sid) {
   const evals = {};
   for (const p of g.settings.periods) evals[p.id] = evalGrade(g, sid, p.id);
   if (g.finalMode === 'continua') {
-    // La final coincide con la última evaluación (que ya incluye todas las actividades del curso)
-    const e = evals[lastPeriod(g)];
-    return {final: e.eff, evals, capped: e.capped};
+    const P = g.settings.periods;
+    if (g.mode === 'ra') {
+      // Por RA: cada criterio conserva su nota más reciente (la de la última evaluación en que se evaluó)
+      const crit = {}, parts = {}; let failed = false;
+      for (const ra of g.ra.ras) {
+        const cp = ra.criteria.map(c => {
+          let v = null;
+          for (let i = P.length - 1; i >= 0 && v == null; i--) v = evals[P[i].id].crit[c.id] ?? null;
+          crit[c.id] = v; return {v, w: c.weight};
+        });
+        parts[ra.id] = wavg(cp);
+        if (parts[ra.id] != null && parts[ra.id] < pass) failed = true;
+      }
+      let final = wavg(g.ra.ras.map(ra => ({v: parts[ra.id], w: ra.weight}))), capped = false;
+      if (final != null && g.settings.raRequireAll && failed && final >= pass) { final = pass - 1; capped = 'No ha superado todos los resultados de aprendizaje: la nota se limita a ' + (pass - 1); }
+      return {final, evals, capped, parts, crit, from: null};
+    }
+    // Teoría y prácticas: la final coincide con la última evaluación (durante el curso, con la última que ya tenga nota)
+    const last = [...P].reverse().find(p => evals[p.id].eff != null) || P[P.length - 1];
+    const e = evals[last.id];
+    return {final: e.eff, evals, capped: e.capped, parts: e.parts, crit: e.crit, from: last.id};
   }
   let final = wavg(g.settings.periods.map(p => ({v: evals[p.id].eff, w: 1})));
   let capped = false;
@@ -1007,7 +1024,7 @@ const LEVEL_OPTS = [
   {v: '2', t: 'Segundo curso', d: '2 evaluaciones + evaluación final.'}];
 const FINAL_OPTS = [
   {v: 'media', t: 'Media de las evaluaciones', d: 'La nota final es la media de todas las evaluaciones. Las evaluaciones suspendidas se pueden recuperar y se usa la nota de la recuperación.'},
-  {v: 'continua', t: 'Evaluación continua', d: 'La nota final coincide con la de la última evaluación, que tiene en cuenta todo lo trabajado durante el curso.'}];
+  {v: 'continua', t: 'Evaluación continua', d: 'La nota final coincide con la de la última evaluación (la 3ª en primero, la 2ª en segundo). No hay recuperaciones: cuenta lo que el alumno demuestra al final. Si evalúas por RA, cada criterio conserva su nota más reciente.'}];
 const LEVEL2_WARN = '⚠ Al ser un curso de segundo, solo se tendrán 2 evaluaciones (1ª y 2ª) además de la evaluación final.';
 function levelWarnJS(boxId) { return `document.getElementById('${boxId}').style.display=this.value==='2'?'block':'none'`; }
 function openNewGroup() {
@@ -1080,8 +1097,8 @@ function editStudent(id) {
   let summary = '';
   if (id) {
     const a = attStats(g, id); const cf = courseFinal(g, id);
-    // Desglose: en evaluación continua, el de la última evaluación; en media, con todas las actividades del curso
-    const f = finalGrade(g, id, g.finalMode === 'continua' ? lastPeriod(g) : '');
+    // Desglose: en evaluación continua, el de la nota final; en media, con todas las actividades del curso
+    const f = g.finalMode === 'continua' ? {parts: cf.parts, crit: cf.crit} : finalGrade(g, id, '');
     const evalRows = g.settings.periods.map(p => { const e = cf.evals[p.id];
       return `<tr><td>${esc(p.name)}</td><td class="num v ${gcls(g, e.raw)}">${fmt(e.raw)}</td><td class="num">${e.rec != null ? fmt(e.rec) : '<span class="muted">—</span>'}</td><td class="num v ${gcls(g, e.eff)}"><b>${fmt(e.eff)}</b></td></tr>`; }).join('');
     const partRows = g.mode === 'ra'
@@ -1098,8 +1115,8 @@ function editStudent(id) {
       </div>
       ${cf.capped ? `<p class="small cap">⚠ ${esc(cf.capped)}</p>` : ''}
       <table class="simple" style="margin-top:12px"><thead><tr><th>Evaluación</th><th class="num">Nota</th><th class="num">${g.finalMode === 'media' ? 'Recuperación' : ''}</th><th class="num">Definitiva</th></tr></thead><tbody>${evalRows}
-        <tr><td><b>Evaluación final</b><div class="small muted">${g.finalMode === 'media' ? 'Media de las evaluaciones' : 'Evaluación continua: coincide con la ' + esc(periodName(g, lastPeriod(g)))}</div></td><td></td><td></td><td class="num v ${gcls(g, cf.final)}"><b>${fmt(cf.final)}</b></td></tr></tbody></table>
-      ${partRows ? `<table class="simple" style="margin-top:12px"><thead><tr><th>${g.mode === 'ra' ? 'Resultado de aprendizaje / criterio' : 'Apartado'} <span class="muted" style="text-transform:none;font-weight:400">(${g.finalMode === 'continua' ? 'acumulado del curso' : 'con todas las actividades del curso'})</span></th><th class="num">Peso</th><th class="num">Nota</th></tr></thead><tbody>${partRows}</tbody></table>` : ''}`;
+        <tr><td><b>Evaluación final</b><div class="small muted">${g.finalMode === 'media' ? 'Media de las evaluaciones' : (g.mode === 'ra' ? 'Evaluación continua: nota más reciente de cada criterio' : 'Evaluación continua: coincide con la ' + esc(periodName(g, cf.from || lastPeriod(g))))}</div></td><td></td><td></td><td class="num v ${gcls(g, cf.final)}"><b>${fmt(cf.final)}</b></td></tr></tbody></table>
+      ${partRows ? `<table class="simple" style="margin-top:12px"><thead><tr><th>${g.mode === 'ra' ? 'Resultado de aprendizaje / criterio' : 'Apartado'} <span class="muted" style="text-transform:none;font-weight:400">(${g.finalMode === 'continua' ? 'nota final' : 'con todas las actividades del curso'})</span></th><th class="num">Peso</th><th class="num">Nota</th></tr></thead><tbody>${partRows}</tbody></table>` : ''}`;
   }
   openModal(`<h2>${id ? 'Ficha del alumno' : 'Nuevo alumno'}</h2>
     <div class="ficha">
@@ -1393,7 +1410,9 @@ function viewGrades(g, v) {
         <td class="final" data-k="final">${vspan(cf.final)}${markCap(cf.capped)}</td></tr>`; }).join('');
     help = isMedia
       ? `<b>Evaluación final = media de ${P.length === 2 ? 'las 2 evaluaciones' : 'las 3 evaluaciones'}.</b> Si un alumno suspende una evaluación, escribe la nota del examen o trabajo de recuperación en su columna «Recuperación»: se usará en lugar de la original (solo si es mayor)${g.settings.recoveryCap ? ', con un máximo de ' + fmtN(passOf(g)) : ''}. Las evaluaciones recuperadas se marcan con <span class="recmark">R</span>.`
-      : `<b>Evaluación continua:</b> la nota de la evaluación final coincide con la de la ${esc(periodName(g, lastPeriod(g)))}, que incluye todas las actividades del curso. Cada evaluación tiene en cuenta también las actividades de las evaluaciones anteriores.`;
+      : (g.mode === 'ra'
+        ? `<b>Evaluación continua:</b> la nota final se calcula con la nota más reciente de cada criterio de evaluación: si un criterio se vuelve a evaluar en una evaluación posterior, cuenta la última nota. Así, el alumno que mejora no arrastra los resultados del principio, y los RA que solo se trabajaron al principio del curso siguen contando.`
+        : `<b>Evaluación continua:</b> la nota de la evaluación final coincide con la de la ${esc(periodName(g, lastPeriod(g)))}. Mientras no haya notas en esa evaluación, se muestra la de la última evaluación que ya tenga notas.`);
   } else {
     const items = allItems.filter(it => it.period === cur);
     const pname = esc(periodName(g, cur));
@@ -1402,7 +1421,7 @@ function viewGrades(g, v) {
     const tailHead = `<th class="final" rowspan="2">Nota ${pname}</th>${isMedia ? '<th class="it" rowspan="2">Recuperación</th><th class="final" rowspan="2">Definitiva</th>' : ''}`;
     const tailCells = (s, e) => `<td class="final" data-k="ev">${vspan(e.raw)}${markCap(e.capped)}</td>` +
       (isMedia ? `<td>${gInp('data-r', cur, g.recov[cur]?.[s.id], s.id, 'rec')}</td><td class="final" data-k="def">${vspan(e.eff)}${recMark(e)}</td>` : '');
-    const acc = g.finalMode === 'continua' && pIndex(g, cur) > 0 ? ' (acum.)' : '';
+    const acc = '';
     if (!isRA) {
       const byCat = g.tp.cats.map(c => ({c, its: items.filter(it => it.catId === c.id)}));
       head = `<tr><th class="stick" rowspan="2">Alumno</th>${byCat.map(({c, its}) => `<th class="cat" colspan="${its.length + 1}">${esc(c.name)} · ${fmtN(num(c.weight))} %</th>`).join('')}${tailHead}</tr>
@@ -1417,7 +1436,7 @@ function viewGrades(g, v) {
     }
     help = `${!items.length ? `<b>⚠ Todavía no hay actividades en la ${pname}.</b> <a href="#" onclick="setTab('evaluacion');return false">Créalas en Criterios de evaluación</a>.<br>` : ''}
       Escribe las notas de 0 a 10 (puedes usar coma) y pulsa <b>Intro</b> para bajar al siguiente alumno. Las casillas vacías no cuentan${g.settings.emptyAsZero ? ' <b>(ahora están configuradas para contar como 0)</b>' : ''}.
-      ${g.finalMode === 'continua' ? (pIndex(g, cur) > 0 ? ' <b>Evaluación continua:</b> la nota de esta evaluación incluye también las actividades de las evaluaciones anteriores.' : '') : ' Si el alumno suspende, escribe la nota de la recuperación en su columna.'}`;
+      ${g.finalMode === 'continua' ? '' : ' Si el alumno suspende, escribe la nota de la recuperación en su columna.'}`;
   }
   v.innerHTML = toolbar + `<div class="help noprint">${help}</div>
     <h3 class="print-only">${esc(periodName(g, cur))}</h3>
